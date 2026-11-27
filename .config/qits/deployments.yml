@@ -56,6 +56,24 @@ navigation-entries: system.Mirror:2
 # refuses an anonymous request (epic qits-428). Independent of qits.auth.machine.required.
 resources: postgresql:db, idp:client
 
+# PRIVATE (qits-2744, part of qits-2737): served by the private edges only, reached through the
+# WireGuard tunnel or the qits-private overlay, like projects and workspaces. Every client already
+# resolves this host there: the CI leases, workspace leases and target builders on remote nodes
+# through the node tunnel (100.96.0.1 first), the desk and agent leases on the platform host and the
+# private peers that call it (qits-maintenance's Maven and npm reads, qits-orchestrator's
+# mirror.sweep) through the resolver edge's VIP. No service on qits-net calls it, and what it calls
+# itself (idp, observability, the upstream registries) is reachable from qits-private. The public
+# edge stopped answering `mirror` from code in qits-edge-service 2026.1127.222912, so it now
+# withdraws the name and rewrites its public record to the tunnel address by itself. The one
+# exception is the platform host's own docker daemon and qits-buildkitd, which resolve by public DNS
+# and cannot route 100.96.0.1 (qits-2777): glances stays cached, and dockerd's registry-mirrors
+# falls back to Docker Hub. Its database moves to the private Postgres, qits-oci-postgresql-private,
+# with its data, verified, at the first deploy that carries this line (qits-2175). The cached bytes
+# are rows in that database, so the service is down for the copy and pulls through it fail for those
+# minutes. Revert: delete this line, which moves qits_mirror back to the public server with the
+# service.
+exposure: private
+
 # THE PROBE THE DEPLOY GATES ON, SPELLED OUT BECAUSE THE DERIVED DEFAULT IS WRONG. The default would
 # be /platform-mirror/q/health/ready — the repository name minus `qits-`; this application serves its
 # non-application root at /mirror/q (quarkus.http.non-application-root-path), which is the
