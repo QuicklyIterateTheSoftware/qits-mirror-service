@@ -139,6 +139,48 @@ a diff. `qits.artifacts.blobs-datasource=mirror` is what points the store at the
 directory and no volume: a tarball and the row that names it commit or fail
 together, so neither can outlive the other. A restart loses only fetches in flight.
 
+## Clearing the cache
+
+Every byte of cache can be fetched again, so emptying the cache tables is safe, even
+while the service runs. A fetch in flight may fail once. Not everything in this
+database is cache, though. On 2026-11-28 a truncate that also took `blob_segment`
+stopped every store for ninety minutes (qits-2788). The store now heals that row
+itself, but it is still not cache.
+
+**Safe to truncate (cache):**
+- the blob store: `blob`, `blob_content` and `blob_chunk` (which empties every `blob_chunk_N` partition);
+- npm: `npm_version`, `npm_dist_tag`, `npm_proxy_packument` and `npm_version_tombstone`;
+- maven: `maven_artifact` and `maven_proxy_metadata`;
+- OCI: `oci_manifest`, `oci_tag` and `oci_mirror_tag_check`;
+- `artifact_record` and `artifact_metadata`, which this service never writes.
+
+**Never truncate (configuration):**
+- `artifact_repository`: the cache roots, which every cache row references;
+- `oci_mirror_upstream`: the registry each OCI namespace fronts;
+- `blob_segment`: the blob store's open segment, its one row. Without it no chunk
+  can be stored until the store puts it back and logs a WARN;
+- `flyway_schema_history`.
+
+The whole cache, in one statement, as the owner role on `qits_mirror`:
+
+```sql
+truncate blob, blob_content, blob_chunk,
+         npm_version, npm_dist_tag, npm_proxy_packument, npm_version_tombstone,
+         maven_artifact, maven_proxy_metadata,
+         oci_manifest, oci_tag, oci_mirror_tag_check,
+         artifact_record, artifact_metadata;
+```
+
+It has **no `cascade`**, on purpose. Every table that references one of these is in
+the list, so the statement succeeds. A table added later that references a cache
+table makes it fail loudly, instead of quietly taking configuration with it. The
+partitions stay, empty, and compaction drops the closed ones on its next run.
+`ClearCacheSqlTest` runs exactly this statement against the migrated schema and
+then stores a blob. Keep the two in step.
+
+To drop one cached maven entry, use the explorer's eviction door above
+(`DELETE /mirror/api/repositories/{repository}/entries?path=…`), not SQL.
+
 ## Eviction
 
 What keeps a cache from growing forever. Every byte here came from upstream and can
