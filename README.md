@@ -144,8 +144,10 @@ together, so neither can outlive the other. A restart loses only fetches in flig
 Every byte of cache can be fetched again, so emptying the cache tables is safe, even
 while the service runs. A fetch in flight may fail once. Not everything in this
 database is cache, though. On 2026-11-28 a truncate that also took `blob_segment`
-stopped every store for ninety minutes (qits-2788). The store now heals that row
-itself, but it is still not cache.
+stopped every store for ninety minutes (qits-2788). That table is gone since V4
+(qits-2791): the blob store's open segment is the highest `blob_chunk_N` partition,
+and a truncate empties partitions without removing any, so nothing in the blob store
+is configuration any more.
 
 **Safe to truncate (cache):**
 - the blob store: `blob`, `blob_content` and `blob_chunk` (which empties every `blob_chunk_N` partition);
@@ -157,8 +159,6 @@ itself, but it is still not cache.
 **Never truncate (configuration):**
 - `artifact_repository`: the cache roots, which every cache row references;
 - `oci_mirror_upstream`: the registry each OCI namespace fronts;
-- `blob_segment`: the blob store's open segment, its one row. Without it no chunk
-  can be stored until the store puts it back and logs a WARN;
 - `flyway_schema_history`.
 
 The whole cache, in one statement, as the owner role on `qits_mirror`:
@@ -174,7 +174,8 @@ truncate blob, blob_content, blob_chunk,
 It has **no `cascade`**, on purpose. Every table that references one of these is in
 the list, so the statement succeeds. A table added later that references a cache
 table makes it fail loudly, instead of quietly taking configuration with it. The
-partitions stay, empty, and compaction drops the closed ones on its next run.
+partitions stay, empty, and compaction drops the closed ones on its next run. Never drop
+a `blob_chunk_N` partition by hand: the highest one is the open segment.
 `ClearCacheSqlTest` runs exactly this statement against the migrated schema and
 then stores a blob. Keep the two in step.
 

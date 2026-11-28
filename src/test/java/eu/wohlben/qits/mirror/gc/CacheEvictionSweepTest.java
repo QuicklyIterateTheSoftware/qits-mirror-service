@@ -180,14 +180,14 @@ class CacheEvictionSweepTest extends EvictionFixture {
     assertTrue(line.contains("COMPACTED"), line);
   }
 
-  /** The blob store's open segment: the partition every new chunk is written into. */
+  /** The blob store's open segment: the highest partition, which every new chunk is written into. */
   private int openSegment() {
-    return (int) count("select segment from blob_segment");
+    return (int) count("select blob_open_segment()");
   }
 
   /**
    * Closes the open segment the way the store's roll does, minus the locks a single-threaded case
-   * does not need: a partition for the next segment, and the open number moved onto it. The roll
+   * does not need: a partition for the next segment, which makes it the open one. The roll
    * itself fires only once a segment passes {@code qits.artifacts.blobs.segment-size} (1 GiB), which
    * no fixture here comes near, and it is the library's to test.
    */
@@ -195,7 +195,6 @@ class CacheEvictionSweepTest extends EvictionFixture {
     int next = openSegment() + 1;
     execute(
         "create table blob_chunk_" + next + " partition of blob_chunk for values in (" + next + ")");
-    execute("update blob_segment set segment = " + next);
   }
 
   /** 1 if segment {@code segment}'s partition exists, 0 once compaction dropped it. */
