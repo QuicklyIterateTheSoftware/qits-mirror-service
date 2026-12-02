@@ -89,6 +89,11 @@ exposure: private
 # the one this deploy must not promote.
 health_path: /mirror/q/health/ready
 
+# THE MEMORY CEILING (qits-2986). The swarm service's --limit-memory; the native image sizes
+# its maximum heap at 80% of it, so it bounds heap and RSS together. Sized from the old
+# generation the service held on 2026-12-02; raise it if the service restarts on OOM.
+memory: 160m
+
 # WHAT THIS FILE CANNOT SAY, so that nobody looks for it here. The repository declaration owns
 # public route metadata (`routes`, `upstream_port`, `host`, `navigation-entries`), but it still says
 # nothing about publishes, volumes or environment. Those are run-args, and they live on the
