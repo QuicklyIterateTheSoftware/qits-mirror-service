@@ -1,6 +1,0 @@
-[submodule "qits-mirror-frontend"]
-	path = src/main/webui
-	url = ../qits-mirror-frontend.git
-	ignore = all
-	update = merge
-	branch = main

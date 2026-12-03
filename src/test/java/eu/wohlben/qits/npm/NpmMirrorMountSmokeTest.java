@@ -13,9 +13,7 @@ import jakarta.inject.Inject;
 import java.net.URI;
 import java.net.URL;
 import java.net.http.HttpResponse;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -49,9 +47,6 @@ class NpmMirrorMountSmokeTest {
   URL root;
 
   @Inject MirrorRepositorySeeder seeder;
-
-  @ConfigProperty(name = "quarkus.quinoa.ignored-path-prefixes")
-  List<String> spaIgnoredPrefixes;
 
   @BeforeEach
   void seedAndResetUpstream() {
@@ -121,22 +116,14 @@ class NpmMirrorMountSmokeTest {
   }
 
   @Test
-  void theMirrorMountIsAMachinePathAndNeverTheSpa() {
+  void aMissOnTheMirrorMountAnswersNpmsEnvelope() {
     // A path with no handler behind it answers npm's JSON envelope from the registry's own
-    // catch-all — a real route under /npm, which the SPA fallback (a late catch-all) never gets
-    // ahead of.
+    // catch-all.
     try (NpmClient npm = inNetwork()) {
       HttpResponse<String> miss = npm.get("npm/npmjs/-/v1/search?text=left-pad");
       assertEquals(404, miss.statusCode());
       assertTrue(miss.body().contains("\"error\""), "npm's envelope, never a page: " + miss.body());
     }
-    // And the belt: Quinoa is off in tests, so the fallback itself cannot be exercised here — what
-    // can be is that the mount sits inside a segment the fallback is told to leave alone.
-    // Segment-matched, as Quinoa matches: /npm covers /npm/npmjs, /npmx would not.
-    assertTrue(
-        spaIgnoredPrefixes.stream()
-            .anyMatch(prefix -> "/npm/npmjs".equals(prefix) || "/npm/npmjs".startsWith(prefix + "/")),
-        "quarkus.quinoa.ignored-path-prefixes must cover /npm/npmjs; is " + spaIgnoredPrefixes);
   }
 
   private TinyPackage upstream(String name) {

@@ -27,9 +27,6 @@ import org.junit.jupiter.api.Test;
  * answered "no such repository" for one that exists, and every caller downstream took it as fact.
  * Here the same mistake would be an explorer page reporting a mirror that caches nothing, and — far
  * worse if the habit spread to the wire routes — a "no such artifact" every client caches.
- *
- * <p>Quinoa is disabled in tests, so nothing here says anything about the client at {@code /}. What
- * the SPA is served as is provable only against the packaged artifact.
  */
 @QuarkusTest
 class MirrorApiTest {
@@ -99,8 +96,6 @@ class MirrorApiTest {
 
   @Test
   void aMistypedApiPathIsA404() {
-    // Cheap here and load-bearing later: once Quinoa is on in a packaged process, this is the
-    // assertion that /api stays out of the SPA fallback's reach.
     given().when().get("/mirror/api/nope").then().statusCode(404);
   }
 

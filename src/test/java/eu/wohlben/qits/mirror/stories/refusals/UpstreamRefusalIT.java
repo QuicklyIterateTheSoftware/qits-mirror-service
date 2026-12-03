@@ -127,9 +127,8 @@ public class UpstreamRefusalIT {
       CONTINUING rather than a new one arriving. One ask reached upstream, and the second ask
       reached it too — so nothing in between decided it already knew the answer.
 
-      And a path with no handler behind it answers the same envelope. The SPA fallback sits in
-      front of these routes now that the client is served at the root, so "a machine path is a
-      machine refusal" is a claim worth making out loud.
+      And a path with no handler behind it answers the same envelope: a machine path is a
+      machine refusal.
       """)
   void aNoIsPassedThroughAndRememberedNowhere(
       Interactions story, eu.wohlben.qits.userflows.Network net) {
@@ -181,10 +180,7 @@ public class UpstreamRefusalIT {
         .as("the-no-was-not-remembered");
 
     // A path with no handler behind it, on the machine plane. NpmRoutes' own catch-all answers
-    // npm's envelope rather than Vert.x' HTML page — and note what this does NOT pin:
-    // `quarkus.quinoa.ignored-path-prefixes`, the list that keeps the SPA fallback off a machine
-    // path, is not under test here because this pipeline builds with -Dquarkus.quinoa=false and the
-    // launched artifact carries no client at all.
+    // npm's envelope rather than Vert.x' HTML page.
     given()
         .get(NO_ROUTE)
         .then()

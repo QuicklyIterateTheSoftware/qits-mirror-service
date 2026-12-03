@@ -7,11 +7,9 @@ One deployable Quarkus application over one library repository, `qits-registries
 `qits-blobstore` (the content-addressed store) and the `qits-registries-*` jars (the npm, maven
 and OCI wire protocols). This repository holds what a library cannot: configuration, a schema,
 a seeder, and the explorer — an admin API at `/mirror/api` (two listings, a
-drill-down, and one guarded invalidate door) with the
-Angular client that draws it, served at `/` on this service's own host,
+drill-down, and one guarded invalidate door) on this service's own host,
 `mirror.<env>.<domain>`. That is the same authority dockerd, npm and maven already
-dial: the edge picks the gate per request, so the browser plane and the machine
-plane share one name.
+dial. The page that draws it is in qits-landing-app; this service serves no UI.
 
 ## What it owns
 
@@ -98,7 +96,6 @@ back on the very next request — which is the whole difference from a collectio
 | `GET /mirror/api/upstreams` | `{"upstreams":[{host, namespace, cachedImages, createdAt}]}` — every mirrored registry |
 | `GET /mirror/api/repositories/{repository}/packages` | what one root holds, folded into coordinates |
 | `DELETE /mirror/api/repositories/{repository}/entries?path=…` | evicts one cached entry; `{repository, path, kind, rowsRemoved}`. **The only guarded route here** — `qits:admin` or `qits:system` (`qits:admin-agent`, an ADMIN workspace's own agent, is admitted wherever `qits:admin` is — qits-628 follow-up; `qits:desk`, the delivery desk's token role, is admitted wherever `qits:admin-agent` is — qits-1596 follow-up; `qits:desk-admin`, the desk's admin grant, is likewise admitted wherever `qits:admin-agent` is — qits-1621). `404` if nothing was cached there, `409` if the root is not a maven pull-through |
-| `/` on `mirror.<env>.<domain>` | the Angular client (`src/main/webui`, the `qits-mirror-platform-frontend` submodule), built and served by Quinoa |
 
 `name` and `type` on a repository and `host` on an upstream are the fields the client
 is **promised**; it draws everything else as a dynamic column typed by what the value
@@ -259,18 +256,9 @@ kept include pinned ones says that too, as in
 
 ## Build
 
-    git submodule update --init src/main/webui
-    (cd src/main/webui && npm ci)
     ./mvnw -B -o clean verify -Dquarkus.http.test-port=0
 
-**The clone-alone rule now has two lines in front of it.** An uninitialised gitlink is
-an empty directory, and that is the one case Quinoa treats as a misconfiguration rather
-than "no client": the build stops at `No package.json found in Web UI directory`.
-`./mvnw test` still needs neither node nor the submodule — Quinoa is disabled by
-default in test mode — but `verify` runs `package` on its way to failsafe, so it, like
-`package`, needs both. Quinoa shells out to the **host's** node, which is why the
-client stays on Angular 21: the platform's node is 22.22.0 and Angular CLI 22 wants
-22.22.3.
+The build needs no node and no submodule.
 
 The suite runs against a real PostgreSQL — zonky binaries spawned as a child
 process, never a container — so the baseline is exercised against the database it
@@ -354,11 +342,10 @@ and the warm story's empty slice is what the negative reads.
 
 **`skipITs` is true and stays true.** The second step of the release-request phase of
 `.config/qits/release.yml` names every story class — `-DskipITs=false "-Dit.test=…"`,
-with `-Dquarkus.quinoa=false` — and publishes `target/userstories/` as the docs bundle
+and publishes `target/userstories/` as the docs bundle
 `@userflows/qits-platform-mirror`. It gates like every other step — a run carries one
 verdict, not one per step — and it runs once per release-request fold rather than per
-commit. Default-on would drag the packaged-surface probe below into a client-less run
-the day it lands, and would make a plain `verify` spawn a second postgres for what CI
+commit. Default-on would make a plain `verify` spawn a second postgres for what CI
 runs anyway. `-Dnative` flips the property, so a native build runs the catalogue
 against the binary.
 
@@ -400,11 +387,7 @@ repository; the registry is a public host, reachable from a RUN step like any ot
 answers 401 without the commissioned client the recipe also passes. The old `--network host`
 doctrine retired with the host-daemon build.
 
-**Both pipelines build the client before the image.** The step container sits on `qits-net`, where
-the platform's npm registry answers; a docker `RUN` reaches that registry by no address at all, so
-the Dockerfile neuters Quinoa's install/ci/build commands to `--version` and stages the bundle it was
-handed. A missing bundle is a red build at a `test -f` guard, before the native compile — not a green
-one shipping a service that answers `/` with a 404. `.config/qits/deployments.yml` is the
+`.config/qits/deployments.yml` is the
 deploy answer:
 **a platform service** (one cache warmed by every environment, not a copy per tier) with
 `resources: postgresql:db:qits_platform_mirror, idp:client` and the health gate at
@@ -440,11 +423,6 @@ application") means `/artifacts/*` already reaches this service there too, but b
 configuration (npm scoped registries, dockerd `registry-mirrors`, the maven repositories
 list) is still the cutover phase's job.
 
-Because the client now sits at `/`, those roots are inside the SPA fallback's
-reach for the first time, and `quarkus.quinoa.ignored-path-prefixes` lists them
-absolutely — `/mirror,/npm,/artifacts,/v2` — so a mistyped machine path is a 404 rather
-than a page.
-
 **A redeploy lets the old task finish what it is sending (qits-1170).** The update is start-first:
 the successor passes its readiness probe, and only then does swarm send the predecessor SIGTERM and
 take it out of the load balancer, so nothing new reaches it. What it is already streaming — a 201 MB
@@ -459,8 +437,8 @@ the budget is 570s + 10s, still under the 10m grace.
 
 ## Not here yet
 
-The admin API and the explorer UI were the open phase-2 work package in
-`byte-plane-split-plan.md`; both are above.
+The admin API was the open phase-2 work package in `byte-plane-split-plan.md`; it is
+above. The explorer UI is in qits-landing-app.
 
 **The invalidate door evicts maven-proxy entries only, and that is deliberate rather
 than half-done.** npm and OCI are caches too and will want the same repair, but an npm
@@ -482,16 +460,3 @@ place. Both are that repository's to make, and arrive here as a
 What is still ahead is not this service's to do alone: the **cutover**, which splits
 the client configuration (npm scoped registries, dockerd `registry-mirrors`, the maven
 repositories list) so third-party traffic arrives here rather than at `qits-artifacts`.
-
-The packaged-surface probe list needs a **rerun after the root-path flip**, and the
-userflow catalogue this repository now has is not it: every story runs against
-a **client-less** artifact (`-Dquarkus.quinoa=false`, and the webui submodule arrives
-empty in a step container), so everything below that is about the SPA is out of its
-reach by construction. The list is still run by hand on the fast-jar.
-It was green on 2026-08-11 against the old `/mirror/` mount; what it must now show is
-`/` answering 200 HTML with `<base href="/">`, a deep link falling back to
-`index.html`, `/mirror/api/nope` and `/mirror/q/nope` 404 rather than a page, and a
-mistyped `/v2`, `/artifacts/npm` or `/artifacts/maven` path answering a 404 — those
-three are inside the fallback's reach now and are held back only by the absolute
-`ignored-path-prefixes` list. `/mirror/q/health/ready` is 200. **Not** proved: the
-native binary and the image build, which ride the next deploy.

@@ -17,8 +17,8 @@
          ONE MODULE. The reference this is modelled on (qits-platform-artifacts) is four modules
          because its libraries are its own; here the libraries are two separate repositories
          (qits-blobstore, qits-registries) and what is left is an application — configuration, a
-         schema, a seeder, and now the explorer surface: a read-only admin API at /mirror/api and the
-         Angular client Quinoa serves at /mirror/. A parent pom over one child would be ceremony.
+         schema, a seeder, and a read-only admin API at /mirror/api. A parent pom over one child
+         would be ceremony.
 
          qits-auth-core arrives with the admin API's FIRST WRITE and changes nothing about the
          pulls. Nothing publishes to this service, so it still enforces no machine token on the wire,
@@ -104,14 +104,6 @@
         <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
         <quarkus.platform.version>3.40.1</quarkus.platform.version>
 
-        <!-- Quinoa is a Quarkiverse extension: not in quarkus-bom, and its version does NOT track the
-             platform's. 2.8.2 is built against Quarkus 3.27.3 LTS — older than the 3.34.6 above,
-             which is the direction that works, since an extension compiled against an older core
-             runs on a newer one. 2.8.3 is built against 3.36.2 and would be an extension asking this
-             core for API it may not have. Bump it only past a platform bump. Same pin as
-             qits-artifacts and every other SPA-serving service. -->
-        <quinoa.version>2.8.2</quinoa.version>
-
         <!-- The user-story framework (TEST SCOPE ONLY). src/test/java/.../mirror/stories/ is a
              CATALOGUE of @UserStory methods — thirteen stories over the three planes this service
              caches — so the packaged proof doubles as documentation: steps, notes and an OBSERVED
@@ -144,16 +136,9 @@
         <!-- INTEGRATION TESTS ARE OFF BY DEFAULT, and this repository now has both halves of that
              sentence: a failsafe plugin bound below, and PullThroughBootstrapIT for it to run.
 
-             It stays TRUE, unlike qits-docs' pom, for two independent reasons. (1) The README owes
-             a packaged-SURFACE probe list, and half of it is about the CLIENT — `/` answering 200
-             HTML with <base href="/">, deep links falling back to index.html, and /v2 and
-             /artifacts/* staying 404s now that they sit inside the SPA fallback's reach. The
-             userflow pipeline deliberately builds no client (-Dquarkus.quinoa=false; the webui
-             submodule arrives empty in a step container), so a default-on `verify` would make that
-             run red on a test that is right the day it lands. (2) This module's surefire suite
-             already spawns a real postgres; opting `verify` into a second one plus a launched
-             process would change the clone-alone build the README documents, for everybody, to run
-             what CI runs anyway.
+             It stays TRUE, unlike qits-docs' pom: this module's surefire suite already spawns a
+             real postgres; opting `verify` into a second one plus a launched process would change
+             the clone-alone build the README documents, for everybody, to run what CI runs anyway.
 
              .config/qits/ci-event-userflows.yml therefore names the class:
              -DskipITs=false "-Dit.test=PullThroughBootstrapIT". The `native` profile below flips
@@ -204,11 +189,6 @@
                 <groupId>org.mapstruct</groupId>
                 <artifactId>mapstruct</artifactId>
                 <version>${mapstruct.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.quarkiverse.quinoa</groupId>
-                <artifactId>quarkus-quinoa</artifactId>
-                <version>${quinoa.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -269,20 +249,6 @@
                  declared in src/main/resources/META-INF/openapi.yaml. -->
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-smallrye-openapi</artifactId>
-        </dependency>
-        <dependency>
-            <!-- The explorer SPA. Quinoa runs the npm build in src/main/webui (the
-                 qits-platform-spa-mirror submodule) during augmentation and serves the result as
-                 static resources — see the quarkus.quinoa.* block in application.properties.
-
-                 IT IS WHY quarkus-undertow MUST STAY OUT. Quinoa's production static serving goes
-                 through Quarkus' own static-resource route, which undertow's servlet stack takes
-                 over and then cannot find — a packaged process that serves the API and answers the
-                 SPA with a 404. Nothing here needs a servlet: the three wire protocols are raw
-                 Vert.x routes and the admin API is quarkus-rest. Check `dependency:tree` before
-                 adding anything that sounds like a web framework. -->
-            <groupId>io.quarkiverse.quinoa</groupId>
-            <artifactId>quarkus-quinoa</artifactId>
         </dependency>
         <dependency>
             <!-- /mirror/q/health/ready — the readiness endpoint qits-cd's health gate curls. -->
