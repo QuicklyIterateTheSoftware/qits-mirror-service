@@ -7,6 +7,20 @@
   },
   "types": [
     {
+      "type": "go-proxy",
+      "window": "P90D",
+      "condemned": 0,
+      "superseded": 0,
+      "unpinned": 0,
+      "deleted": 0,
+      "kept": 0,
+      "pinned": 0,
+      "withheld": 0,
+      "errors": [],
+      "failure": null,
+      "note": "cached @v/list and @latest documents are text columns, not files. Evicting one frees its row and reclaims 0 bytes on disk until a VACUUM FULL, which nothing here runs. The reclaimed bytes on this line count cached module files and nothing else."
+    },
+    {
       "type": "maven-proxy",
       "window": "P90D",
       "condemned": 0,
@@ -59,5 +73,5 @@
     "stillReferenced": 0,
     "alreadyGone": 0
   },
-  "summary": "Cache eviction (dry run): MAVEN_PROXY=0 condemned/0 deleted/0 kept NPM_PROXY=0 condemned/0 deleted/0 kept OCI_MIRROR=1 condemned (1 unpinned)/0 deleted/1 kept (1 pinned) blobs=3 reclaimable (522 bytes)"
+  "summary": "Cache eviction (dry run): GO_PROXY=0 condemned/0 deleted/0 kept MAVEN_PROXY=0 condemned/0 deleted/0 kept NPM_PROXY=0 condemned/0 deleted/0 kept OCI_MIRROR=1 condemned (1 unpinned)/0 deleted/1 kept (1 pinned) blobs=3 reclaimable (522 bytes)"
 }

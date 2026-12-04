@@ -145,6 +145,12 @@ public class StoryProfile implements QuarkusTestProfile {
         "qits.artifacts.oci.mirror.endpoint-override",
         RecordingUpstream.named(StoryTarget.OCI_UPSTREAM).baseUrl());
 
+    // The Go cache has no story yet; its upstreams are closed ports so the launched process can
+    // never dial proxy.golang.org, and its module prefix needs a domain this process does not have.
+    overrides.put("qits.artifacts.go.proxy.upstream", "http://localhost:1");
+    overrides.put("qits.artifacts.go.sumdb.upstream", "http://localhost:1");
+    overrides.put("qits.artifacts.go.internal-module-prefix", "qits.example.test");
+
     // The one timing seam. ISO-8601, because that is how a Duration config value is spelled.
     overrides.put("qits.artifacts.npm.proxy.packument-ttl", PACKUMENT_TTL.toString());
 

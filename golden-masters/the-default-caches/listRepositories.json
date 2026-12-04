@@ -8,6 +8,13 @@
       "evictionWindow": "P90D"
     },
     {
+      "name": "golang",
+      "type": "go-proxy",
+      "upstream": "https://proxy.golang.org",
+      "createdAt": "2026-01-01T00:00:00Z",
+      "evictionWindow": "P90D"
+    },
+    {
       "name": "hub",
       "type": "oci-mirror",
       "upstream": "docker.io",

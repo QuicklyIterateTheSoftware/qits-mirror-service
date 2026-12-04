@@ -226,6 +226,13 @@
             <version>${qits.registries.version}</version>
         </dependency>
         <dependency>
+            <!-- The Go module proxy (GOPROXY) — both halves, hosted and cache. Only GO_PROXY is wired
+                 here; GoModulesProfile is excluded from discovery so no row can carry its key. -->
+            <groupId>${project.groupId}</groupId>
+            <artifactId>qits-registries-go</artifactId>
+            <version>${qits.registries.version}</version>
+        </dependency>
+        <dependency>
             <!-- The /v2 Distribution routes, the mirror upstream table and the miss path. -->
             <groupId>${project.groupId}</groupId>
             <artifactId>qits-registries-oci</artifactId>

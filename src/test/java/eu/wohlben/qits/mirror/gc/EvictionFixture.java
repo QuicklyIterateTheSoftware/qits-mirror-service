@@ -2,7 +2,12 @@ package eu.wohlben.qits.mirror.gc;
 
 import eu.wohlben.qits.blobstore.control.ArtifactRepositoryService;
 import eu.wohlben.qits.blobstore.control.BlobStore;
+import eu.wohlben.qits.artifacts.control.GoProxyProfile;
 import eu.wohlben.qits.artifacts.control.MavenProxyProfile;
+import eu.wohlben.qits.artifacts.entity.GoModuleFile;
+import eu.wohlben.qits.artifacts.entity.GoProxyDocument;
+import eu.wohlben.qits.artifacts.persistence.GoModuleFileRepository;
+import eu.wohlben.qits.artifacts.persistence.GoProxyDocumentRepository;
 import eu.wohlben.qits.artifacts.control.NpmProxyProfile;
 import eu.wohlben.qits.artifacts.control.OciMediaTypes;
 import eu.wohlben.qits.artifacts.control.OciMirrorProfile;
@@ -87,6 +92,8 @@ abstract class EvictionFixture {
   @Inject NpmProxyPackumentRepository npmProxyPackuments;
   @Inject MavenArtifactRepository mavenArtifacts;
   @Inject MavenProxyMetadataRepository mavenProxyMetadata;
+  @Inject GoModuleFileRepository goFiles;
+  @Inject GoProxyDocumentRepository goDocuments;
 
   /** Wipes every cached row and every stored blob before each case, so each one starts empty. */
   @BeforeEach
@@ -103,6 +110,8 @@ abstract class EvictionFixture {
               npmProxyPackuments.deleteAll();
               mavenArtifacts.deleteAll();
               mavenProxyMetadata.deleteAll();
+              goFiles.deleteAll();
+              goDocuments.deleteAll();
               records.deleteAll();
             });
     // blob first, then blob_content: the identity row is what points at the content, and removing
@@ -252,6 +261,78 @@ abstract class EvictionFixture {
     row.repository = MAVEN_CACHE;
     row.path = path;
     row.doc = "<metadata><artifactId>slf4j-api</artifactId></metadata>";
+    row.etag = "\"seed\"";
+    row.fetchedAt = fetchedAt;
+    return row;
+  }
+
+  // === go =======================================================================================
+
+  static final String GO_CACHE = "golang";
+  static final String GO_MODULE = "github.com/google/uuid";
+  static final String GO_OTHER_MODULE = "golang.org/x/text";
+  static final String GO_COLD_ZIP = GO_MODULE + "@v1.3.0.zip";
+  static final String GO_WARM_MOD = GO_MODULE + "@v1.6.0.mod";
+  static final String GO_OTHER_MOD = GO_OTHER_MODULE + "@v0.21.0.mod";
+  static final int GO_COLD = 120;
+  static final int GO_WARM = 125;
+  static final int GO_OTHER = 130;
+
+  /** What {@link #seedGoCache()} built. */
+  record GoCache(String coldZip, String warmMod, String otherMod) {}
+
+  /**
+   * Two cached files of one module (a cold zip, a warm mod), the module's cached {@code @v/list},
+   * and a second module that is cold with its list.
+   *
+   * <p>Both lists were fetched long ago. The first module's list must stay, because a file of that
+   * module was read yesterday; the second module's list goes with its file.
+   */
+  GoCache seedGoCache() {
+    repositoryService.ensure(GO_CACHE, GoProxyProfile.KEY);
+    String cold = store(filled(GO_COLD, (byte) 21));
+    String warm = store(filled(GO_WARM, (byte) 22));
+    String other = store(filled(GO_OTHER, (byte) 23));
+    Instant longAgo = Instant.now().minus(Duration.ofDays(200));
+    Instant yesterday = Instant.now().minus(Duration.ofDays(1));
+    QuarkusTransaction.requiringNew()
+        .run(
+            () -> {
+              goFiles.persist(goFile(GO_MODULE, "v1.3.0", "zip", cold, GO_COLD, longAgo, longAgo));
+              goFiles.persist(
+                  goFile(GO_MODULE, "v1.6.0", "mod", warm, GO_WARM, longAgo, yesterday));
+              goFiles.persist(
+                  goFile(GO_OTHER_MODULE, "v0.21.0", "mod", other, GO_OTHER, longAgo, null));
+              goDocuments.persist(goList(GO_MODULE, longAgo));
+              goDocuments.persist(goList(GO_OTHER_MODULE, longAgo));
+            });
+    for (String blobId : List.of(cold, warm, other)) {
+      backdate(blobId, Duration.ofDays(30));
+    }
+    return new GoCache(cold, warm, other);
+  }
+
+  private static GoModuleFile goFile(
+      String module, String version, String kind, String blobId, long size, Instant createdAt,
+      Instant accessedAt) {
+    GoModuleFile row = new GoModuleFile();
+    row.repository = GO_CACHE;
+    row.modulePath = module;
+    row.version = version;
+    row.kind = kind;
+    row.blobId = blobId;
+    row.sizeBytes = size;
+    row.createdAt = createdAt;
+    row.accessedAt = accessedAt;
+    return row;
+  }
+
+  private static GoProxyDocument goList(String module, Instant fetchedAt) {
+    GoProxyDocument row = new GoProxyDocument();
+    row.repository = GO_CACHE;
+    row.modulePath = module;
+    row.name = GoProxyDocument.LIST;
+    row.doc = "v1.0.0\n";
     row.etag = "\"seed\"";
     row.fetchedAt = fetchedAt;
     return row;

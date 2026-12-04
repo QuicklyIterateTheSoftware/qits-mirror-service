@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.wohlben.qits.blobstore.control.ArtifactRepositoryService;
+import eu.wohlben.qits.artifacts.control.GoProxyProfile;
 import eu.wohlben.qits.artifacts.control.MavenProxyProfile;
 import eu.wohlben.qits.artifacts.control.NpmProxyProfile;
 import eu.wohlben.qits.artifacts.control.OciMirrorProfile;
@@ -45,15 +46,16 @@ class MirrorSeedTest {
   @Inject OciMirrorUpstreams upstreams;
 
   @Test
-  void theServiceRegistersTheThreeCacheTypesAndNothingElse() {
+  void theServiceRegistersTheFourCacheTypesAndNothingElse() {
     // The load-bearing assertion of the whole service. Each qits-registries module ships BOTH sides
-    // of its format, so NpmPackagesProfile, MavenPackagesProfile and OciImagesProfile are on this
+    // of its format, so NpmPackagesProfile, MavenPackagesProfile, OciImagesProfile and GoModulesProfile are on this
     // classpath — as are the blob core's two CI profiles. quarkus.arc.exclude-types is what keeps
     // them out of the bean archive, and this is what would notice if that line were dropped or
     // misspelled: a misspelling is silent, and the first symptom would be a hosted repository
     // someone created in a service that cannot serve one.
     assertEquals(
-        Set.of(NpmProxyProfile.KEY, MavenProxyProfile.KEY, OciMirrorProfile.KEY),
+        Set.of(
+            NpmProxyProfile.KEY, MavenProxyProfile.KEY, OciMirrorProfile.KEY, GoProxyProfile.KEY),
         repositoryTypes.keys());
   }
 
@@ -91,7 +93,7 @@ class MirrorSeedTest {
   }
 
   @Test
-  void theSeederAddsTheTwoCacheRootsAndIsIdempotent() {
+  void theSeederAddsThePackageCacheRootsAndIsIdempotent() {
     // The suite never self-seeds (see MirrorStartupSeed), so this is where the seeder runs. Twice,
     // because "purely additive" is the property a boot depends on.
     seeder.ensureDefaults();
@@ -105,11 +107,16 @@ class MirrorSeedTest {
     assertNotNull(maven, "the central cache root must exist after a seed");
     assertEquals(MavenProxyProfile.KEY, maven.type);
 
+    ArtifactRepository go = repositories.findById(MirrorRepositorySeeder.GO_CACHE);
+    assertNotNull(go, "the golang cache root must exist after a seed");
+    assertEquals(GoProxyProfile.KEY, go.type);
+
     // And nothing hosted appeared alongside them: every row this service owns is a cache.
     Set<String> types =
         repositories.listAll().stream().map(row -> row.type).collect(Collectors.toSet());
     assertEquals(
-        Set.of(NpmProxyProfile.KEY, MavenProxyProfile.KEY, OciMirrorProfile.KEY), types);
+        Set.of(
+            NpmProxyProfile.KEY, MavenProxyProfile.KEY, OciMirrorProfile.KEY, GoProxyProfile.KEY), types);
   }
 
   @Test

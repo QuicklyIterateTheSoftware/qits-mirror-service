@@ -51,17 +51,20 @@ class MirrorApiTest {
         .statusCode(200)
         .contentType("application/json")
         // Sorted by name, which is the promise that keeps a table from reordering under a cursor.
-        .body("repositories.name", contains("central", "hub", "npmjs", "quay", "redhat"))
-        // The kebab wire form, never the stored screaming-snake key, and only the three this
+        .body("repositories.name", contains("central", "golang", "hub", "npmjs", "quay", "redhat"))
+        // The kebab wire form, never the stored screaming-snake key, and only the types this
         // service registers.
         .body(
             "repositories.type",
-            contains("maven-proxy", "oci-mirror", "npm-proxy", "oci-mirror", "oci-mirror"))
+            contains(
+                "maven-proxy", "go-proxy", "oci-mirror", "npm-proxy", "oci-mirror", "oci-mirror"))
         // What each root is a cache OF: a config key for the two package caches — pointed at a
         // closed port by the test config, which is the value under test — and the registry domain
         // for an OCI namespace, read from its upstream row.
         .body("repositories.find { it.name == 'npmjs' }.upstream", is("http://localhost:1"))
         .body("repositories.find { it.name == 'central' }.upstream", is("http://localhost:1"))
+        .body("repositories.find { it.name == 'golang' }.upstream", is("http://localhost:1"))
+        .body("repositories.find { it.name == 'golang' }.evictionWindow", is("P90D"))
         .body("repositories.find { it.name == 'quay' }.upstream", is("quay.io"))
         .body("repositories.find { it.name == 'hub' }.upstream", is("docker.io"));
   }

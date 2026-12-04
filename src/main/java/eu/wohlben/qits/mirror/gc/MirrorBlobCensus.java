@@ -5,6 +5,7 @@ import eu.wohlben.qits.artifacts.control.OciManifestFootprints;
 import eu.wohlben.qits.blobstore.entity.ArtifactRepository;
 import eu.wohlben.qits.blobstore.persistence.ArtifactRecordRepository;
 import eu.wohlben.qits.blobstore.persistence.ArtifactRepositoryRepository;
+import eu.wohlben.qits.artifacts.persistence.GoModuleFileRepository;
 import eu.wohlben.qits.artifacts.persistence.MavenArtifactRepository;
 import eu.wohlben.qits.artifacts.persistence.NpmVersionRepository;
 import eu.wohlben.qits.artifacts.persistence.OciManifestRepository;
@@ -35,10 +36,11 @@ import java.util.Set;
  *       is no size column.
  *   <li>{@code MAVEN_PROXY} — {@code maven_artifact.blob_id}, sized from the row: that table is the
  *       one protocol table whose size was free at stage time.
+ *   <li>{@code GO_PROXY} — {@code go_module_file.blob_id}, sized from the row.
  * </ul>
  *
  * <p>{@code artifact_record} is read too, and this service writes none: every type registered here
- * is a protocol type, so the validating upload path is refused for all three. Reading the table
+ * is a protocol type, so the validating upload path is refused for all of them. Reading the table
  * anyway is what keeps the census honest if that ever changes, and costs one indexed query per
  * repository.
  *
@@ -59,6 +61,7 @@ public class MirrorBlobCensus {
   @Inject OciManifestRepository manifests;
   @Inject NpmVersionRepository versions;
   @Inject MavenArtifactRepository mavenArtifacts;
+  @Inject GoModuleFileRepository goFiles;
   @Inject OciManifestFootprints footprints;
   @Inject BlobDiskIndex diskIndex;
 
@@ -131,6 +134,9 @@ public class MirrorBlobCensus {
         blobs.putIfAbsent((String) blob[0], (Long) blob[1]);
       }
       for (Object[] blob : mavenArtifacts.listDistinctBlobs(repository.name)) {
+        blobs.putIfAbsent((String) blob[0], (Long) blob[1]);
+      }
+      for (Object[] blob : goFiles.listDistinctBlobs(repository.name)) {
         blobs.putIfAbsent((String) blob[0], (Long) blob[1]);
       }
       for (String blobId : versions.listTarballBlobIds(List.of(repository.name))) {

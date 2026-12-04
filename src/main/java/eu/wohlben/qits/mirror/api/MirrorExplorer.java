@@ -1,5 +1,6 @@
 package eu.wohlben.qits.mirror.api;
 
+import eu.wohlben.qits.artifacts.control.GoProxyProfile;
 import eu.wohlben.qits.artifacts.control.MavenProxyProfile;
 import eu.wohlben.qits.artifacts.control.NpmProxyProfile;
 import eu.wohlben.qits.artifacts.control.OciMirrorProfile;
@@ -76,6 +77,9 @@ public class MirrorExplorer {
   @ConfigProperty(name = "qits.artifacts.maven.proxy.upstream")
   Optional<String> mavenUpstream;
 
+  @ConfigProperty(name = "qits.artifacts.go.proxy.upstream")
+  Optional<String> goUpstream;
+
   /**
    * Every cache root, by name, with what it is a cache of.
    *
@@ -125,6 +129,7 @@ public class MirrorExplorer {
               case "npm-proxy" -> npmPackages(repository.name());
               case "maven-proxy" -> mavenPackages(repository.name());
               case "oci-mirror" -> ociPackages(repository.name());
+              case "go-proxy" -> goPackages(repository.name());
               default -> List.of();
             });
   }
@@ -176,6 +181,22 @@ public class MirrorExplorer {
       VersionBuilder item = packages.computeIfAbsent(name, ignored -> new LinkedHashMap<>())
           .computeIfAbsent(version, VersionBuilder::new);
       item.add(parts[parts.length - 1], ((Number) row[1]).longValue(), instant(row[2]), instant(row[3]));
+    }
+    return finish(packages);
+  }
+
+  /** A Go cache, folded into module and version; the files are .info, .mod and .zip. */
+  private List<CachedPackageRow> goPackages(String repository) {
+    List<Object[]> rows = entityManager.createNativeQuery("""
+        select module_path, version, kind, size_bytes, created_at, accessed_at
+          from go_module_file where repository = ?1 order by module_path, version, kind
+        """).setParameter(1, repository).getResultList();
+    Map<String, Map<String, VersionBuilder>> packages = new LinkedHashMap<>();
+    for (Object[] row : rows) {
+      String version = (String) row[1];
+      VersionBuilder item = packages.computeIfAbsent((String) row[0], ignored -> new LinkedHashMap<>())
+          .computeIfAbsent(version, VersionBuilder::new);
+      item.add(version + "." + row[2], ((Number) row[3]).longValue(), instant(row[4]), instant(row[5]));
     }
     return finish(packages);
   }
@@ -271,10 +292,13 @@ public class MirrorExplorer {
     if (MavenProxyProfile.KEY.equals(repository.type)) {
       return mavenUpstream.orElse(null);
     }
+    if (GoProxyProfile.KEY.equals(repository.type)) {
+      return goUpstream.orElse(null);
+    }
     if (OciMirrorProfile.KEY.equals(repository.type)) {
       return upstreams.bySlug(repository.name).map(upstream -> upstream.domain).orElse(null);
     }
-    // Unreachable while quarkus.arc.exclude-types holds the registered set to the three above, and
+    // Unreachable while quarkus.arc.exclude-types holds the registered set to the four above, and
     // deliberately not an exception: a listing that refused to render because one row is unfamiliar
     // would hide the four rows that are fine.
     return null;
