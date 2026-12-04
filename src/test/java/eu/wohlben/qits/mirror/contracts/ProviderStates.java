@@ -304,6 +304,9 @@ public class ProviderStates {
           "npm_version_tombstone",
           "maven_artifact",
           "maven_proxy_metadata",
+          "go_module_file",
+          "go_module_version",
+          "go_proxy_document",
           "oci_mirror_tag_check",
           "oci_tag",
           "oci_manifest",
@@ -608,6 +611,8 @@ public class ProviderStates {
    */
   private void clearMavenCache() {
     delete(MirrorRepositorySeeder.MAVEN_CACHE, "maven_artifact", "maven_proxy_metadata");
+    // The Go cache rides along with every state that clears maven: no state serves Go content.
+    delete(MirrorRepositorySeeder.GO_CACHE, "go_module_file", "go_proxy_document");
   }
 
   private void delete(String repository, String... tables) {

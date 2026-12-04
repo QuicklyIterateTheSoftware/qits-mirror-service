@@ -24,6 +24,7 @@ class ClearCacheSqlTest extends EvictionFixture {
       "truncate blob, blob_content, blob_chunk,"
           + " npm_version, npm_dist_tag, npm_proxy_packument, npm_version_tombstone,"
           + " maven_artifact, maven_proxy_metadata,"
+          + " go_module_file, go_module_version, go_proxy_document,"
           + " oci_manifest, oci_tag, oci_mirror_tag_check,"
           + " artifact_record, artifact_metadata";
 

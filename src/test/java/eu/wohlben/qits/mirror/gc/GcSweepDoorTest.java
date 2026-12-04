@@ -54,7 +54,7 @@ class GcSweepDoorTest extends EvictionFixture {
         .body("dryRun", is(true))
         .body("pins.supplied", is(true))
         .body("pins.images", is(1))
-        .body("types", hasSize(3))
+        .body("types", hasSize(4))
         .body("types.find { it.type == 'oci-mirror' }.window", is("P30D"))
         .body("types.find { it.type == 'oci-mirror' }.condemned", is(1))
         .body("types.find { it.type == 'oci-mirror' }.unpinned", is(1))

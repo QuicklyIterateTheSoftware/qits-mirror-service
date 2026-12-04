@@ -1,6 +1,7 @@
 package eu.wohlben.qits.mirror;
 
 import eu.wohlben.qits.blobstore.control.ArtifactRepositoryService;
+import eu.wohlben.qits.artifacts.control.GoProxyProfile;
 import eu.wohlben.qits.artifacts.control.MavenProxyProfile;
 import eu.wohlben.qits.artifacts.control.NpmProxyProfile;
 import eu.wohlben.qits.artifacts.control.OciMirrorUpstreams;
@@ -10,7 +11,7 @@ import jakarta.inject.Inject;
 
 /**
  * Idempotently ensures the cache roots exist: the npm cache ({@code npmjs}), the maven cache ({@code
- * central}), and the three OCI mirror namespaces with the upstream each of them fronts ({@code hub},
+ * central}), the Go module cache ({@code golang}), and the three OCI mirror namespaces with the upstream each of them fronts ({@code hub},
  * {@code quay}, {@code redhat}).
  *
  * <p><b>Only cache types.</b> This is the whole difference from {@code ArtifactsRepositorySeeder},
@@ -50,6 +51,13 @@ public class MirrorRepositorySeeder {
    */
   public static final String MAVEN_CACHE = "central";
 
+  /**
+   * The pull-through cache of proxy.golang.org, at {@code /artifacts/go/golang/} and {@code
+   * /mirror/go/golang/}, which also passes the checksum database through to sum.golang.org
+   * (qits-3107). Same argument as {@link #NPM_CACHE}: a Go build names it from environment alone.
+   */
+  public static final String GO_CACHE = "golang";
+
   @Inject ArtifactRepositoryService repositoryService;
 
   @Inject OciMirrorUpstreams mirrorUpstreams;
@@ -58,6 +66,7 @@ public class MirrorRepositorySeeder {
   public void ensureDefaults() {
     repositoryService.ensure(NPM_CACHE, NpmProxyProfile.KEY);
     repositoryService.ensure(MAVEN_CACHE, MavenProxyProfile.KEY);
+    repositoryService.ensure(GO_CACHE, GoProxyProfile.KEY);
     mirrorUpstreams.ensureDefaults();
   }
 }

@@ -13,12 +13,13 @@ dial. The page that draws it is in qits-landing-app; this service serves no UI.
 
 ## What it owns
 
-Three repository types, all of them caches:
+Four repository types, all of them caches:
 
 | Type | Row | Upstream | Served at |
 |---|---|---|---|
 | `NPM_PROXY` | `npmjs` | `registry.npmjs.org` | `/artifacts/npm/npmjs/…` and `/npm/npmjs/…` |
 | `MAVEN_PROXY` | `central` | `repo1.maven.org/maven2` | `/artifacts/maven/central/…` and `/mirror/maven/central/…` |
+| `GO_PROXY` | `golang` | `proxy.golang.org`, checksum database `sum.golang.org` | `/artifacts/go/golang/…` and `/mirror/go/golang/…` |
 | `OCI_MIRROR` | `hub`, `quay`, `redhat` | one `oci_mirror_upstream` row each | `/v2/<slug>/…` |
 
 **Why the npm and maven caches answer on two paths.** `/artifacts/*` is what the
@@ -70,8 +71,35 @@ each format because the two share a table and a set of routes, so the hosted
 profiles arrive on the classpath whether this service wants them or not —
 `quarkus.arc.exclude-types` removes them from bean discovery. The result is that
 the registered types and the keys `ck_artifact_repository_type` allows are the
-same three, and a request to create anything else is a 400 that names what does
+same four, and a request to create anything else is a 400 that names what does
 exist.
+
+## The Go module proxy
+
+The `golang` row (qits-3107) is a pull-through cache of `proxy.golang.org`, built on
+`qits-registries-go`. A Go client sets
+
+    GOPROXY=<qits-artifacts>/artifacts/go/<hosted>,https://mirror.<env>.<domain>/mirror/go/golang,off
+
+Internal modules come first from qits-artifacts; everything else falls through to this cache.
+Upstream's `404`/`410` pass through, so `off` ends the list honestly. A version's `.info`, `.mod`
+and `.zip` are cached for good; `@v/list` and `@latest` are cached for 30 minutes
+(`qits.artifacts.go.proxy.document-ttl`) and served stale through an outage.
+
+**The checksum database is passed through.** `/mirror/go/golang/sumdb/sum.golang.org/…` goes to
+`https://sum.golang.org` unchanged and is not cached, so `GOSUMDB` keeps its default and the go
+command still checks every module against the public database. It reaches it through this cache,
+which is what lets a build without internet access verify modules.
+
+**Platform modules are never asked of proxy.golang.org.** `qits.artifacts.go.internal-module-prefix`
+is `qits.${QITS_DOMAIN}`, the platform's module prefix, derived from the domain the platform was
+bootstrapped with and never written out. A request under it is a `404` here, without a call
+upstream, so a private module path does not leak to a public proxy. Clients still need
+`GONOSUMDB` (or `GOPRIVATE`) for that prefix, because the public checksum database cannot know
+our modules.
+
+The `go_module_version` table is the hosted side's publish lock. Nothing writes it here, but the
+entity is mapped on this persistence unit, so V5 creates it.
 
 ## The explorer
 
@@ -123,7 +151,8 @@ table the library entities map — the blob core plus the three formats — with
 `qits-artifacts`' column names and constraints verbatim, and prefills the three
 OCI mirror namespaces with the upstream each fronts. The two npm/maven cache roots
 come from `MirrorRepositorySeeder` at boot instead: a migration prefills static
-platform knowledge, and a seeded repository name is not that.
+platform knowledge, and a seeded repository name is not that. `V5__go_proxy.sql` adds the
+`GO_PROXY` type and the Go tables; the `golang` root comes from the seeder too.
 
 `V2__blob_tables.sql` adds the blob store's three tables — `blob`, `blob_content`
 and `blob_chunk` — on the same database. It is a **verbatim copy** of
@@ -150,6 +179,7 @@ is configuration any more.
 - the blob store: `blob`, `blob_content` and `blob_chunk` (which empties every `blob_chunk_N` partition);
 - npm: `npm_version`, `npm_dist_tag`, `npm_proxy_packument` and `npm_version_tombstone`;
 - maven: `maven_artifact` and `maven_proxy_metadata`;
+- go: `go_module_file`, `go_module_version` and `go_proxy_document`;
 - OCI: `oci_manifest`, `oci_tag` and `oci_mirror_tag_check`;
 - `artifact_record` and `artifact_metadata`, which this service never writes.
 
@@ -164,6 +194,7 @@ The whole cache, in one statement, as the owner role on `qits_mirror`:
 truncate blob, blob_content, blob_chunk,
          npm_version, npm_dist_tag, npm_proxy_packument, npm_version_tombstone,
          maven_artifact, maven_proxy_metadata,
+         go_module_file, go_module_version, go_proxy_document,
          oci_manifest, oci_tag, oci_mirror_tag_check,
          artifact_record, artifact_metadata;
 ```
@@ -202,6 +233,7 @@ is a 409.
 | `qits.mirror.eviction.dry-run` | `false` — plan and report, delete nothing |
 | `qits.mirror.eviction.window.npm-proxy` | `P30D` |
 | `qits.mirror.eviction.window.maven-proxy` | `P90D` |
+| `qits.mirror.eviction.window.go-proxy` | `P90D` |
 | `qits.mirror.eviction.window.oci-mirror` | `P30D` |
 | `qits.mirror.eviction.oci-mirror.config-pins` | `hub/nicolargo/glances:4.5.6-full,moby/buildkit:v0.33.0` — images pinned in service config that no maintenance scan sees |
 
@@ -221,6 +253,10 @@ What each type counts as an identity, and how it goes:
   (`<path> (metadata)`), whose age folds in the files under its directory. The unit
   is a file rather than a coordinate: a cache repairs itself on the next request, so
   there is no half-version to prevent.
+- **Go** — a cached file (`<module>@<version>.<kind>`, kind `info`, `mod` or `zip`) and a cached
+  document (`<module> (list)`, `<module> (latest)`). A document's age folds in the newest access
+  among that module's files, maven's rule. A file is the unit, not a version: the go command reads
+  the `.mod` of every version in the graph but the `.zip` only of what it builds.
 - **OCI** — a cached tag, and a manifest no tag names. Both, because upstream drift
   leaves both behind: a tag moves, and the manifest it used to name becomes a row
   nobody can reach. **Such a superseded manifest — one outside the closure of every
@@ -240,7 +276,7 @@ What each type counts as an identity, and how it goes:
   image (`moby/buildkit`), and a single segment is Hub's `library/` (`node`). Without
   pins, tags keep the window.
 
-Two mechanisms sit under all three. **The grace window** (`qits.artifacts.gc.blob-grace-period`,
+Two mechanisms sit under all four. **The grace window** (`qits.artifacts.gc.blob-grace-period`,
 seven days, read off `blob.stored_at`) gates identity rows and not only blob
 deletions: deleting a row while its blob is inside the window would leave the blob
 row-less, and row-less is untouchable by construction, so such an identity is
@@ -279,7 +315,7 @@ until the tenant is pointed at an idp (`qits.auth.machine.required=true`); call 
 token, e.g. `curl -X DELETE -H "Authorization: Bearer $(qits-token qits-platform)" ...`. The
 wire protocols and the listings stay anonymous either way.
 
-Needs `eu.wohlben.qits:qits-blobstore` and `qits-registries-{common,npm,maven,oci}`
+Needs `eu.wohlben.qits:qits-blobstore` and `qits-registries-{common,npm,maven,oci,go}`
 installed locally (`./mvnw install` in `components/qits-registries/qits-registries-javalib`,
 which builds them all) or released to the platform's Maven repository, which the
 `qits-maven` repository in `pom.xml` names.
