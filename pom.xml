@@ -88,7 +88,7 @@
         <qits.landing-app-pacts-qits-mirror-service.version>2026.1204.113848</qits.landing-app-pacts-qits-mirror-service.version>
         <!-- The consumer half of the contracts (ticket qits-1149): the golden-master reader, and the
              qits-idp recordings contracts/IdpPactTest binds. Exact pins; the bump train moves them. -->
-        <qits.pact-consumer.version>2026.1106.507</qits.pact-consumer.version>
+        <qits.pact-consumer.version>2026.1205.2328</qits.pact-consumer.version>
         <qits.idp-golden-masters.version>2026.1202.215958</qits.idp-golden-masters.version>
         <!-- Where the two library repositories' jars come from when they are not in ~/.m2 — which
              is every build that is not a developer's. The default is the public host, which answers
