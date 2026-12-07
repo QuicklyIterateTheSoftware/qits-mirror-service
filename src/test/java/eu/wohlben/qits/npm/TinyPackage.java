@@ -10,7 +10,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.zip.GZIPOutputStream;
+import java.util.zip.CRC32;
 
 /**
  * A minimal but real npm package, built in memory: a gzipped tar with a {@code package/} prefix, a
@@ -114,14 +114,42 @@ public record TinyPackage(String name, String version, byte[] tarball, Map<Strin
     }
   }
 
+  /**
+   * gzip with STORED deflate blocks, written by hand, so the bytes are the same on every machine.
+   *
+   * <p>{@code GZIPOutputStream} compresses with whatever zlib the JDK was built against, and zlib
+   * builds differ in the deflate stream they write for the same input: the CI image's JDK and a
+   * workstation's gave different tarballs, so the shasum and integrity in the recorded packument
+   * changed with the machine that recorded it. JDK 23 also changed the header's OS byte from 0 to
+   * 255. A stored block is defined byte for byte by RFC 1951, and the header is fixed here: mtime 0,
+   * no flags, OS 255 (unknown).
+   */
   private static byte[] gzip(byte[] bytes) {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
-    try (GZIPOutputStream gz = new GZIPOutputStream(out)) {
-      gz.write(bytes);
-    } catch (Exception e) {
-      throw new IllegalStateException(e);
-    }
+    out.writeBytes(new byte[] {0x1f, (byte) 0x8b, 8, 0, 0, 0, 0, 0, 0, (byte) 0xff});
+    int offset = 0;
+    do {
+      int length = Math.min(0xffff, bytes.length - offset);
+      boolean last = offset + length == bytes.length;
+      out.write(last ? 1 : 0); // BFINAL, BTYPE=00 (stored)
+      out.write(length & 0xff);
+      out.write(length >>> 8);
+      out.write(~length & 0xff);
+      out.write((~length >>> 8) & 0xff);
+      out.write(bytes, offset, length);
+      offset += length;
+    } while (offset < bytes.length);
+    CRC32 crc = new CRC32();
+    crc.update(bytes);
+    writeLittleEndian(out, (int) crc.getValue());
+    writeLittleEndian(out, bytes.length);
     return out.toByteArray();
+  }
+
+  private static void writeLittleEndian(ByteArrayOutputStream out, int value) {
+    for (int shift = 0; shift < 32; shift += 8) {
+      out.write((value >>> shift) & 0xff);
+    }
   }
 
   /** A USTAR archive. Thirty lines beats a new test dependency, as in {@code TinyImage}. */
