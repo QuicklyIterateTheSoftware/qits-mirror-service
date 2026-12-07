@@ -64,8 +64,45 @@ class IdpPactTest {
           .header("Authorization", "{authorization}")
           .consumes("access_token", "expires_in");
 
+  /**
+   * The gate's calls (qits-ingress-core, qits-3259), made only with {@code tls: wildcard}. A caller's
+   * Basic client id and secret is relayed verbatim to {@code POST /idp/token}, with no audience.
+   */
+  static final GoldenInteraction GRANT =
+      GoldenInteraction.of(
+              Trigger.of("call", "call", "qits-ingress-core's gate (a Basic client id and secret)"),
+              "a service client with the system role",
+              "issueToken")
+          .header("Authorization", "{authorization}")
+          .consumes("access_token");
+
+  /** A {@code qits_tok_} value, asked about with this service's own client. */
+  static final GoldenInteraction INTROSPECT =
+      GoldenInteraction.of(
+              Trigger.of("call", "call", "qits-ingress-core's gate (a qits_tok_ value)"),
+              "a commissioned token",
+              "introspectToken")
+          .header("Authorization", "{authorization}")
+          .consumes("accessToken", "expiresIn");
+
+  /** idp's refusal of a deleted token: only the status is read. */
+  static final GoldenInteraction INTROSPECT_REFUSED =
+      GoldenInteraction.of(
+              Trigger.of("call", "call", "qits-ingress-core's gate (a deleted qits_tok_ value)"),
+              "a commissioned token that was deleted",
+              "introspectToken")
+          .header("Authorization", "{authorization}");
+
   static final ConsumerPact PACT =
-      ConsumerPact.of("qits-mirror-service", IDP, DISCOVERY, JWKS, MINT);
+      ConsumerPact.of(
+          "qits-mirror-service",
+          IDP,
+          DISCOVERY,
+          JWKS,
+          MINT,
+          GRANT,
+          INTROSPECT,
+          INTROSPECT_REFUSED);
 
   @Test
   void quarkusOidcReadsTheDiscoveryDocument() {

@@ -77,6 +77,13 @@
              metrics reach qits-observability at its edge host. Published by
              qits-integrations-quarkus, like qits-http-core above. -->
         <qits.telemetry-core.version>2026.1106.507</qits.telemetry-core.version>
+        <!-- qits-ingress-core (qits-3259 pilot, qits-3260): TLS on 443 from the deployer's
+             certificate, and the gate the edge ran in front of this service. Off until
+             `tls: wildcard` mounts the certificate; see DirectIngress. -->
+        <qits.ingress-core.version>2026.1207.50052</qits.ingress-core.version>
+        <!-- MockIdp for the gate's tests. Pinned on its own: the library release only publishes
+             modules that changed, so qits-service-mock has no 2026.1207.50052. -->
+        <qits.service-mock.version>2026.1130.221817</qits.service-mock.version>
         <!-- pact-jvm's JUnit 5 provider, for contracts/ConsumerPactVerificationTest: the version every
              provider on the estate verifies with, so a consumer's pact is read the same way. -->
         <pact.version>4.6.21</pact.version>
@@ -315,6 +322,14 @@
             <version>${qits.http-core.version}</version>
         </dependency>
         <dependency>
+            <!-- Direct ingress (qits-3259): TLS, the credential normaliser, the docker /token realm,
+                 CORS and the X-Qits-* strip. Adding it changes nothing; DirectIngress turns it on
+                 when the deployer mounts the certificate. -->
+            <groupId>${project.groupId}</groupId>
+            <artifactId>qits-ingress-core</artifactId>
+            <version>${qits.ingress-core.version}</version>
+        </dependency>
+        <dependency>
             <!-- The MACHINE half of the operator-door idiom, and it does NOT arrive with
                  qits-auth-core — that jar carries the forward-auth mechanism and quarkus-security,
                  and nothing else. Declared here for the same reason qits-platform-maintenance and
@@ -416,6 +431,19 @@
             <groupId>eu.wohlben.qits</groupId>
             <artifactId>qits-landing-app-pacts-qits-mirror-service</artifactId>
             <version>${qits.landing-app-pacts-qits-mirror-service.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- The mock idp the direct-ingress tests run the gate against. There is no bypass. -->
+            <groupId>eu.wohlben.qits</groupId>
+            <artifactId>qits-service-mock</artifactId>
+            <version>${qits.service-mock.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- Test certificates for the TLS listener and its reload. Version from the Quarkus BOM. -->
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcpkix-jdk18on</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

@@ -197,8 +197,10 @@ RUN chmod +x /work/qits-platform-mirror
 # this image refuses to start until a deployment says where it is.
 
 # One port for all of it — /artifacts/npm/**, /artifacts/maven/**, /v2/**, /mirror/api/** and
-# /mirror/q/** are five route stacks in one process, not five listeners.
-EXPOSE 8080
+# /mirror/q/** are five route stacks in one process, not five listeners. 443 serves the same routes
+# over TLS, only with `tls: wildcard` (qits-3259). uid 1001 can bind it: Docker sets
+# net.ipv4.ip_unprivileged_port_start=0 in the container's network namespace.
+EXPOSE 8080 443
 USER 1001
 
 # Quarkus binds 127.0.0.1 outside dev mode, which inside a container means nothing can reach it —
