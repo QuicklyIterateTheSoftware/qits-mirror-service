@@ -93,6 +93,10 @@ exposure: private
 # The cutover is a separate release: `ingress: direct`, which makes qits-dns answer the name with
 # this service's VIP. It needs these lines.
 tls: wildcard
+# The pilot of qits-3259: callers reach this service directly, at its own address on the private
+# network, through the WireGuard gateway or from the overlay. The edges no longer serve the name.
+# Back to the edge: remove this line and release.
+ingress: direct
 certificate_reload: restart
 
 # THE PROBE THE DEPLOY GATES ON, SPELLED OUT BECAUSE THE DERIVED DEFAULT IS WRONG. The default would
