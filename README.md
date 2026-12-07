@@ -471,6 +471,42 @@ response Quarkus calls complete may still sit in the kernel's send buffer, and e
 swarm tear down the network namespace under it — a 201 MB jar lost its last 639 KB that way — so
 the budget is 570s + 10s, still under the 10m grace.
 
+## Direct ingress (qits-3259 pilot)
+
+qits-mirror is the first service that peers reach without the private edge: the WireGuard gateway
+routes `10.231.0.0/20`, and qits-dns answers `mirror.qits.<domain>` with this service's VIP. So the
+service does itself what the edge did for it, with `qits-ingress-core` (qits-3260).
+
+**Two switches, one per release.**
+
+| `deployments.yml` | What happens |
+| --- | --- |
+| no `tls` key | As behind the edge: plain HTTP on 8080, no gate. The edge does TLS, credentials, the docker realm and CORS. |
+| `tls: wildcard` | The deployer mounts the platform certificate at `/run/qits/tls` and sets `QITS_TLS_CERT_FILE` and `QITS_TLS_KEY_FILE`. `DirectIngress` then turns on, at run time: TLS on 443 (`DirectTls`, reloaded within a minute of a renewal), the gate on 443 and 8080, the docker `/token` realm, CORS for pages under the domain, 421 for a TLS request to a name other than `mirror.qits.<domain>`, and a 5 s shutdown delay. The edge still owns the name and still proxies to 8080 with a bearer, which the gate accepts. |
+| `tls: wildcard` and `ingress: direct` | The cutover: qits-dns points the name at the service. Nothing changes inside the service. |
+
+**What the gate accepts** (the same as the edge): `Bearer <JWT>` with audience `qits-platform`,
+`Bearer qits_tok_…` or `Basic <any>:qits_tok_…` (introspected at idp with this service's own idp
+client), `Basic oauth2:<JWT>`, and `Basic <client id>:<secret>` (spent at idp as a
+`client_credentials` grant). Without a credential only `/mirror/q/health/*` answers, which is what
+the deployer's probe on `localhost:8080` needs. A refusal is 401 with
+`WWW-Authenticate: Bearer realm="https://mirror.qits.<domain>/token",service="mirror.qits.<domain>"`
+and then `Basic`. If idp cannot be reached, the answer is 503, not 401.
+
+**Settings that turn parts off without a release** (`qits deployments settings set`, applied on the
+next deploy): `QITS_INGRESS_TLS_ENABLED=false` turns off everything above even with the certificate
+mounted; `QITS_INGRESS_AUTH_ENABLED=false` turns off the gate and the realm with it;
+`QITS_INGRESS_CORS_ENABLED=false` and `QITS_INGRESS_DOCKER_REALM=false` turn off one part each.
+
+**Why the run-time switch.** The library reads `qits.ingress.tls.enabled` at build time, and its
+key store then demands the certificate at every start. One native image serves both modes here, so
+the library's switch stays off and `DirectTls` registers the `qits-wildcard` key store itself,
+empty while TLS is off. Remove `DirectTls` once the library decides at run time.
+
+**Port 443 as uid 1001.** Docker sets `net.ipv4.ip_unprivileged_port_start=0` in every container
+with its own network namespace (Docker 20.10 and later; swarm tasks included), so the image needs no
+capability. Measured on docker 29.7.2: uid 1001 binds 443 in a plain container.
+
 ## Not here yet
 
 The admin API was the open phase-2 work package in `byte-plane-split-plan.md`; it is
