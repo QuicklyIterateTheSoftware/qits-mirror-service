@@ -503,6 +503,29 @@ handed over; `QITS_INGRESS_AUTH_ENABLED=false` turns off the gate and the realm 
 nothing. All other switches come from the library at run time; one image, the native one included,
 serves both modes.
 
+**What the native image resolves.** A native image reads `application.properties` at ordinal 0
+("Runtime Values"), the JVM build at 250. So a line here for one of the library's keys
+(`quarkus.http.ssl-port`, `quarkus.http.tls-configuration-name`, `qits.ingress.auth.enabled`,
+`cors.enabled`, `hosts`, `shutdown.delay`) can hold in every test and still not ship.
+`NativeConfigResolutionTest` resolves this service's configuration the way the native image does,
+with the deployer's variables, and fails on such a line.
+
+**Every caller is proven through the gate**, on 8080 and on 443 (`IngressCallersTest`), each in the
+credential form its code sends, and each read ends in real bytes from a wire route:
+
+| Caller | Credential | What the test reads |
+| --- | --- | --- |
+| A CI run (Maven, npm, Go) | `Basic <subject>:qits_tok_…` and `Bearer qits_tok_…` (introspected) | a pom, a packument, a Go version list |
+| A CI run (buildkit `FROM mirror.qits…`) | docker login `token:qits_tok_…` at `/token`, then the issued bearer | `/v2/` |
+| An image build (`go mod download`, Maven stage) | `Basic <client id>:<secret>` (spent at idp) | a Go version list, a pom |
+| qits-maintenance | `qits:system` JWT | `/artifacts/maven/central/…/maven-metadata.xml`, a packument |
+| qits-orchestrator (`mirror.sweep`) | `qits:system` JWT | `POST /mirror/api/gc/sweep`; a person's JWT gets 403 from the service |
+| The landing app | a person's JWT from the landing origin | `/mirror/api/repositories`, `/mirror/api/upstreams`, with CORS |
+| The deployer's probe | none | `/mirror/q/health/ready`; every other path is 401 |
+
+The platform host's dockerd (`registry-mirrors`) sends no credential, gets 401 and falls back to
+Docker Hub, as it has since `tls: wildcard` went live (2026.1207.110029).
+
 **Port 443 as uid 1001.** Docker sets `net.ipv4.ip_unprivileged_port_start=0` in every container
 with its own network namespace (Docker 20.10 and later; swarm tasks included), so the image needs no
 capability. Measured on docker 29.7.2: uid 1001 binds 443 in a plain container.

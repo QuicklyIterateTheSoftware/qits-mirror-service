@@ -38,7 +38,11 @@ public class DirectIngressResource implements QuarkusTestResourceLifecycleManage
         "QITS_RESOURCE_IDP_CLIENT_ID", "dev-qits-mirror",
         "QITS_RESOURCE_IDP_CLIENT_SECRET", "mirror-secret",
         "qits.ingress.idp.url", idp.baseUrl(),
-        "qits.ingress.idp.issuer", idp.issuer());
+        "qits.ingress.idp.issuer", idp.issuer(),
+        // The service's own oidc tenant, at the same mock. It acts only where a profile turns the
+        // tenant on (CallersProfile), as it is in production.
+        "quarkus.oidc.auth-server-url", idp.baseUrl(),
+        "quarkus.oidc.token.issuer", idp.issuer());
   }
 
   @Override
