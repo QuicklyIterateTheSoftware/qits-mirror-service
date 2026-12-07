@@ -30,7 +30,7 @@
          See the qits.auth-core.version property below. -->
     <groupId>eu.wohlben.qits</groupId>
     <artifactId>qits-platform-mirror</artifactId>
-    <version>2026.1205.180724</version>
+    <version>2026.1207.55356</version>
     <packaging>quarkus</packaging>
     <name>qits-platform-mirror</name>
 
@@ -42,8 +42,8 @@
              reactor now and ships on its version. The two pins must move together — the format jars
              are compiled against the store's classes, and the store's packages are
              eu.wohlben.qits.blobstore.* since this release. -->
-        <qits.blobstore.version>2026.1204.101337</qits.blobstore.version>
-        <qits.registries.version>2026.1204.101337</qits.registries.version>
+        <qits.blobstore.version>2026.1207.53547</qits.blobstore.version>
+        <qits.registries.version>2026.1207.53547</qits.registries.version>
         <!-- The platform's datasource resilience baseline: qits-db-core carries PatientPgDriver,
              which the datasource block in application.properties names, and qits-arch-rules carries
              the test that fails this build when a postgresql datasource is missing a line of that
@@ -92,7 +92,7 @@
              `pacts/<consumer>_qits-mirror-service.json`. Exact pins; qits-maintenance bumps them. -->
         <qits.maintenance-service-pacts-qits-mirror-service.version>2026.1019.73752</qits.maintenance-service-pacts-qits-mirror-service.version>
         <qits.orchestrator-service-pacts-qits-mirror-service.version>2026.1205.175353</qits.orchestrator-service-pacts-qits-mirror-service.version>
-        <qits.landing-app-pacts-qits-mirror-service.version>2026.1204.113848</qits.landing-app-pacts-qits-mirror-service.version>
+        <qits.landing-app-pacts-qits-mirror-service.version>2026.1207.25702</qits.landing-app-pacts-qits-mirror-service.version>
         <!-- The consumer half of the contracts (ticket qits-1149): the golden-master reader, and the
              qits-idp recordings contracts/IdpPactTest binds. Exact pins; the bump train moves them. -->
         <qits.pact-consumer.version>2026.1205.2328</qits.pact-consumer.version>
