@@ -482,7 +482,7 @@ service does itself what the edge did for it, with `qits-ingress-core` (qits-326
 | `deployments.yml` | What happens |
 | --- | --- |
 | no `tls` key | As behind the edge: plain HTTP on 8080, no gate. The edge does TLS, credentials, the docker realm and CORS. |
-| `tls: wildcard` | The deployer hands over the platform certificate and sets `QITS_TLS_CERT_FILE`, `QITS_TLS_KEY_FILE` and `QITS_SERVED_HOSTS`. qits-ingress-core's `DirectIngress` then turns on, at run time: TLS on 443 (reloaded within a minute of a renewal), the gate on 443 and 8080, the docker `/token` realm, CORS for pages under the domain, 421 for a TLS request to a name not in `QITS_SERVED_HOSTS`, and a 5 s shutdown delay. The edge still owns the name and still proxies to 8080 with a bearer, which the gate accepts. |
+| `tls: wildcard` | The deployer hands over the platform certificate and sets `QITS_TLS_CERT_FILE`, `QITS_TLS_KEY_FILE` and `QITS_SERVED_HOSTS`. qits-ingress-core's `DirectIngress` then turns on, at run time: TLS on 443 (a renewal redeploys the service: `certificate_reload: restart`, since a swarm secret never changes in a running task), the gate on 443 and 8080, the docker `/token` realm, CORS for pages under the domain, 421 for a TLS request to a name not in `QITS_SERVED_HOSTS`, and a 5 s shutdown delay. The edge still owns the name and still proxies to 8080 with a bearer, which the gate accepts. |
 | `tls: wildcard` and `ingress: direct` | The cutover: qits-dns points the name at the service. Nothing changes inside the service. |
 
 **What the gate accepts** (the same as the edge): `Bearer <JWT>` with audience `qits-platform`,
