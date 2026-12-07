@@ -49,7 +49,7 @@ class MirrorSeedTest {
   void theServiceRegistersTheFourCacheTypesAndNothingElse() {
     // The load-bearing assertion of the whole service. Each qits-registries module ships BOTH sides
     // of its format, so NpmPackagesProfile, MavenPackagesProfile, OciImagesProfile and GoModulesProfile are on this
-    // classpath — as are the blob core's two CI profiles. quarkus.arc.exclude-types is what keeps
+    // classpath — as are the blob core's three CI profiles. quarkus.arc.exclude-types is what keeps
     // them out of the bean archive, and this is what would notice if that line were dropped or
     // misspelled: a misspelling is silent, and the first symptom would be a hosted repository
     // someone created in a service that cannot serve one.
