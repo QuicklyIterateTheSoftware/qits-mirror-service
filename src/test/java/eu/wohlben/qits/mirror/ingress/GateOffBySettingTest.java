@@ -10,7 +10,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The certificate is mounted, and the setting {@code QITS_INGRESS_AUTH_ENABLED=false} turns the gate
- * off: the service starts (the realm follows the gate), and reads answer as behind the edge.
+ * off: the service starts (the declared realm acts only with the gate), and reads answer as behind
+ * the edge.
  */
 @QuarkusTest
 @TestProfile(GateOffBySettingTest.GateOff.class)
