@@ -49,7 +49,7 @@ release-request:
     qits-cli: true
     script: |
       qits_domain=${QITS_DOMAIN:-wohlben.eu}
-      export QITS_MAVEN_REPOSITORY_URL="https://registry.qits.$qits_domain/artifacts/maven/maven"
+      export QITS_MAVEN_REPOSITORY_URL="${QITS_MAVEN_REPOSITORY_URL:-https://registry.qits.$qits_domain/artifacts/maven/maven}"
       export QITS_MAVEN_CENTRAL_URL=""
       # EVERY DEPLOYED CONSUMER'S PACT, NOT ONLY THE POM'S (qits-1765). Mirrors the packaged
       # `java-service` release archetype's release-request verify step
