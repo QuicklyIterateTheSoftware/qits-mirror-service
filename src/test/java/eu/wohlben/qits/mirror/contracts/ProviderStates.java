@@ -421,7 +421,8 @@ public class ProviderStates {
     ContractNpmUpstream.hostVersions(NPM_CACHED_PACKAGE, NPM_VERSIONS);
     inRequestContext(
         () ->
-            npmUpstream.packument(
+            // Any read through the proxy caches the document; dist-tags is the cheapest (qits-3513).
+            npmUpstream.distTags(
                 MirrorRepositorySeeder.NPM_CACHE, NpmPackageName.parse(NPM_CACHED_PACKAGE)));
     return npmParams(NPM_CACHED_PACKAGE);
   }
