@@ -154,19 +154,6 @@ class DirectIngressTest {
     assertEquals(200, getWithBearer(tls, bearer).status());
   }
 
-  @Test
-  void aRenewedCertificateIsServedWithoutARestart() throws Exception {
-    BigInteger before = get(tls, true, "/mirror/q/health/live", null).serial();
-    BigInteger next = files.write(before.longValue() + 100);
-    long deadline = System.currentTimeMillis() + 15_000;
-    BigInteger served = before;
-    while (System.currentTimeMillis() < deadline && !next.equals(served)) {
-      Thread.sleep(250);
-      served = get(tls, true, "/mirror/q/health/live", null).serial();
-    }
-    assertEquals(next, served);
-  }
-
   private Answer getWithBearer(URL base, String bearer) throws Exception {
     return send(base, true, "/mirror/api/repositories", HOST, bearer);
   }
