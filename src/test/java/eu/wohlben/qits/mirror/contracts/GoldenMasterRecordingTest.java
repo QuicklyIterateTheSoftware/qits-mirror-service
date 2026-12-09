@@ -160,6 +160,9 @@ class GoldenMasterRecordingTest {
   /** {@code GET /mirror/api/repositories/<repository>/packages}: one root's drill-down. */
   static final String REPOSITORY_PACKAGES = "/mirror/api/repositories/{repository}/packages";
 
+  /** {@code GET /mirror/api/inventory/digests}: what a node mirror reads to drop evicted images. */
+  static final String INVENTORY_DIGESTS = "/mirror/api/inventory/digests";
+
   /** {@code GET /npm/npmjs/<package>}: the npmjs cache on the mount qits-maintenance derives. */
   static final String NPM_PACKUMENT = "/npm/npmjs/{package}";
 
@@ -257,7 +260,20 @@ class GoldenMasterRecordingTest {
                   "POST",
                   "/mirror/api/gc/sweep",
                   200)
-              .sending(SWEEP_BODY));
+              .sending(SWEEP_BODY),
+          // The node mirrors' inventory (qits-3020): the digests one cached image holds, and none.
+          new Interaction(
+              ProviderStates.A_MIRROR_HOLDING_ONE_CACHED_IMAGE,
+              "listInventoryDigests",
+              "GET",
+              INVENTORY_DIGESTS,
+              200),
+          new Interaction(
+              ProviderStates.THE_DEFAULT_CACHES,
+              "listInventoryDigests",
+              "GET",
+              INVENTORY_DIGESTS,
+              200));
 
   private static final ObjectMapper JSON = new ObjectMapper();
 

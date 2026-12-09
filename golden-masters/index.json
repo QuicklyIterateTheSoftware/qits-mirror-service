@@ -217,6 +217,29 @@
       ]
     },
     {
+      "name": "a mirror holding one cached image",
+      "slug": "a-mirror-holding-one-cached-image",
+      "params": {
+        "repository": "hub"
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "listInventoryDigests",
+          "method": "GET",
+          "path": "/mirror/api/inventory/digests",
+          "status": 200,
+          "file": "a-mirror-holding-one-cached-image/listInventoryDigests.json",
+          "frozen": {
+            "ids": [],
+            "instants": [],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        }
+      ]
+    },
+    {
       "name": "an npm cache holding a package",
       "slug": "an-npm-cache-holding-a-package",
       "params": {
@@ -321,6 +344,19 @@
       },
       "dependsOn": [],
       "operations": [
+        {
+          "operationId": "listInventoryDigests",
+          "method": "GET",
+          "path": "/mirror/api/inventory/digests",
+          "status": 200,
+          "file": "the-default-caches/listInventoryDigests.json",
+          "frozen": {
+            "ids": [],
+            "instants": [],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        },
         {
           "operationId": "listRepositories",
           "method": "GET",

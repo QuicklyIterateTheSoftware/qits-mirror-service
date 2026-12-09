@@ -80,6 +80,44 @@ paths:
       security:
       - SecurityScheme:
         - qits:system
+  /mirror/api/inventory/digests:
+    get:
+      summary: Inventory of held OCI digests
+      description: "Every OCI digest this mirror still holds: each cached manifest\
+        \ and every config, layer and child manifest it reaches. What a node mirror\
+        \ reads to drop the images this service's GC removed. Paged by keyset: pass\
+        \ the page's next as after until next is null; only a list read to its end\
+        \ is the whole store."
+      operationId: listInventoryDigests
+      parameters:
+      - description: The next of the page before; absent for the first page
+        name: after
+        in: query
+        schema:
+          type: string
+      - description: "Entries per page, 1 to 5000; more is read as 5000"
+        name: limit
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DigestsPage"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      tags:
+      - Inventory Resource
+      security:
+      - SecurityScheme:
+        - qits:admin
+        - qits:agent
+        - qits:system
   /mirror/api/repositories:
     get:
       operationId: listRepositories
@@ -222,6 +260,19 @@ components:
           $ref: "#/components/schemas/Instant"
         lastAccessedAt:
           $ref: "#/components/schemas/Instant"
+    DigestsPage:
+      type: object
+      properties:
+        digests:
+          type: array
+          items:
+            type: string
+          description: "sha256:<hex>, ascending"
+        next:
+          type:
+          - string
+          - "null"
+          description: The after of the next page; null on the last page
     Evicted:
       type: object
       properties:
