@@ -166,4 +166,9 @@ class ConsumerPactVerificationTest {
   Map<String, String> aMirrorHoldingAPinnedAndAnUnpinnedTag() {
     return states.params(ProviderStates.A_MIRROR_HOLDING_A_PINNED_AND_AN_UNPINNED_TAG);
   }
+
+  @State(ProviderStates.A_MIRROR_HOLDING_ONE_CACHED_IMAGE)
+  Map<String, String> aMirrorHoldingOneCachedImage() {
+    return states.params(ProviderStates.A_MIRROR_HOLDING_ONE_CACHED_IMAGE);
+  }
 }

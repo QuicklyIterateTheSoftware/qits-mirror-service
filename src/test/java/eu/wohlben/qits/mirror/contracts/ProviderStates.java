@@ -133,6 +133,14 @@ public class ProviderStates {
   public static final String A_MIRROR_HOLDING_A_PINNED_AND_AN_UNPINNED_TAG =
       "a mirror holding a pinned and an unpinned tag";
 
+  /**
+   * The node mirrors' inventory (qits-3020): every cache emptied, then {@code hub/library/node} at
+   * {@code 24-alpine} — one manifest over one config and one layer — so {@code
+   * listInventoryDigests} names exactly those three digests.
+   */
+  public static final String A_MIRROR_HOLDING_ONE_CACHED_IMAGE =
+      "a mirror holding one cached image";
+
   static final String MIRROR_REPOSITORY = "hub";
   static final String MIRROR_IMAGE = "library/node";
   static final String MIRROR_PINNED_TAG = "24-alpine";
@@ -185,6 +193,7 @@ public class ProviderStates {
     states.put(NO_NPM_PACKAGE_UPSTREAM, this::noNpmPackageUpstream);
     states.put(
         A_MIRROR_HOLDING_A_PINNED_AND_AN_UNPINNED_TAG, this::aMirrorHoldingAPinnedAndAnUnpinnedTag);
+    states.put(A_MIRROR_HOLDING_ONE_CACHED_IMAGE, this::aMirrorHoldingOneCachedImage);
   }
 
   /** Every state name this provider answers for. */
@@ -463,6 +472,32 @@ public class ProviderStates {
     cachedImage(MIRROR_PINNED_TAG, (byte) 41);
     cachedImage(MIRROR_UNPINNED_TAG, (byte) 42);
     sql("update blob set stored_at = timestamptz '2026-01-01 00:00:00+00'");
+    return new Setup(Map.of("repository", MIRROR_REPOSITORY));
+  }
+
+  /**
+   * Every cache emptied, rows and blobs, then one {@code hub/library/node} image under {@code
+   * 24-alpine}: its manifest, config and layer are the only digests held.
+   */
+  private Setup aMirrorHoldingOneCachedImage() {
+    seeder.ensureDefaults();
+    clearNpmCache();
+    clearMavenCache();
+    clearOciCache();
+    for (String table :
+        new String[] {
+          "oci_mirror_tag_check",
+          "oci_tag",
+          "oci_manifest",
+          "npm_version_tombstone",
+          "maven_artifact",
+          "artifact_record",
+          "blob",
+          "blob_content"
+        }) {
+      sql("delete from " + table);
+    }
+    cachedImage(MIRROR_PINNED_TAG, (byte) 41);
     return new Setup(Map.of("repository", MIRROR_REPOSITORY));
   }
 
