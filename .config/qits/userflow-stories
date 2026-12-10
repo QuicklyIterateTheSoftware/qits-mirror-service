@@ -1,0 +1,8 @@
+# The stories the release request runs, matching .config/qits/release.yml.
+PullThroughBootstrapIT
+MavenPullThroughIT
+NpmInstallThroughTheMirrorIT
+ImagePullThroughIT
+CacheInventoryIT
+StaleThroughAnOutageIT
+UpstreamRefusalIT
