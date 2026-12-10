@@ -34,13 +34,37 @@ release-request:
       # THE ADDRESSES ARE CODE (qits-731): the platform's public domain is the one input.
       # `wohlben.eu` covers a qits-ci too old to inject $QITS_DOMAIN.
       qits_domain=${QITS_DOMAIN:-wohlben.eu}
+      # THE PREVIOUS RELEASE'S LAYERS (qits-3560). The builder has no local cache, so every step got
+      # a new layer digest even where nothing changed, and the registry stored the image again.
+      # `--export-cache type=inline` writes the cache into the pushed image; `import_cache` prints
+      # the `--import-cache` of the newest calver tag, the previous release (the GC always keeps it).
+      # The run's bearer reads the tag list. Any failure only means a full build, never a failed one.
+      import_cache() {
+        # The header goes in on stdin (`-H @-`), so the token is on no command line.
+        _tag=$(printf 'Authorization: Bearer %s\n' "${QITS_TOKEN:-}" |
+          curl -fsS --max-time 30 -H @- \
+            "https://registry.qits.$qits_domain/v2/$QITS_IMAGE_REPOSITORY/$1/tags/list" |
+          jq -r '.tags[]?' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' |
+          sort -t . -k 1,1n -k 2,2n -k 3,3n | tail -n 1) || _tag=''
+        if [ -n "$_tag" ]; then
+          echo "layer cache: reusing $1:$_tag" >&2
+          echo "--import-cache type=registry,ref=registry.qits.$qits_domain/$QITS_IMAGE_REPOSITORY/$1:$_tag"
+        else
+          echo "layer cache: no earlier release of $1 found, building without it" >&2
+        fi
+      }
+      # This build pushes nothing. It reads the release's cache, so it tests the layers a release
+      # would reuse.
+      cache=$(import_cache qits-mirror)
+      # shellcheck disable=SC2086 # $cache is zero or two words on purpose
       buildctl build --frontend dockerfile.v0 \
         --local context=. --local dockerfile=docker \
         --opt build-arg:QITS_DOMAIN="$qits_domain" \
         --opt build-arg:QITS_MAVEN_REPOSITORY_URL="https://registry.qits.$qits_domain/artifacts/maven/maven" \
         --opt build-arg:QITS_MAVEN_CENTRAL_URL="" \
         --secret id=qits-client-id,src=/tmp/qits-client-id \
-        --secret id=qits-client-secret,src=/tmp/qits-client-secret
+        --secret id=qits-client-secret,src=/tmp/qits-client-secret \
+        $cache
 
   # THE VERIFY DOES NOT GO THROUGH THE MIRROR EITHER, for the same reason the builds do not: an
   # empty QITS_MAVEN_CENTRAL_URL leaves the settings profile inactive and Central is dialled
@@ -138,8 +162,25 @@ release:
       qits_domain=${QITS_DOMAIN:-wohlben.eu}
       ref="registry.qits.$qits_domain/$QITS_IMAGE_REPOSITORY/$image:$QITS_VERSION"
       echo "releasing $ref"
+      # The previous release's layers, as in the release-request slot (qits-3560).
+      import_cache() {
+        # The header goes in on stdin (`-H @-`), so the token is on no command line.
+        _tag=$(printf 'Authorization: Bearer %s\n' "${QITS_TOKEN:-}" |
+          curl -fsS --max-time 30 -H @- \
+            "https://registry.qits.$qits_domain/v2/$QITS_IMAGE_REPOSITORY/$1/tags/list" |
+          jq -r '.tags[]?' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' |
+          sort -t . -k 1,1n -k 2,2n -k 3,3n | tail -n 1) || _tag=''
+        if [ -n "$_tag" ]; then
+          echo "layer cache: reusing $1:$_tag" >&2
+          echo "--import-cache type=registry,ref=registry.qits.$qits_domain/$QITS_IMAGE_REPOSITORY/$1:$_tag"
+        else
+          echo "layer cache: no earlier release of $1 found, building without it" >&2
+        fi
+      }
+      cache=$(import_cache "$image")
 
       # BYTE-IDENTICAL TO THE QA BUILD ABOVE, EMPTY CENTRAL URL INCLUDED, plus the --output.
+      # shellcheck disable=SC2086 # $cache is zero or two words on purpose
       buildctl build --frontend dockerfile.v0 \
         --local context=. --local dockerfile=docker \
         --opt build-arg:QITS_DOMAIN="$qits_domain" \
@@ -147,8 +188,10 @@ release:
         --opt build-arg:QITS_MAVEN_CENTRAL_URL="" \
         --secret id=qits-client-id,src=/tmp/qits-client-id \
         --secret id=qits-client-secret,src=/tmp/qits-client-secret \
+        $cache --export-cache type=inline \
         --output "type=image,name=$ref,push=true"
 
+      # shellcheck disable=SC2086
       buildctl build --frontend dockerfile.v0 \
         --local context=. --local dockerfile=docker \
         --opt target=sbom \
@@ -157,4 +200,4 @@ release:
         --opt build-arg:QITS_MAVEN_CENTRAL_URL="" \
         --secret id=qits-client-id,src=/tmp/qits-client-id \
         --secret id=qits-client-secret,src=/tmp/qits-client-secret \
-        --output type=local,dest=.sbom
+        $cache --output type=local,dest=.sbom
