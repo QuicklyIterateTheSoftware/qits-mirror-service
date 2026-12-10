@@ -104,6 +104,8 @@ COPY . .
 # below from one ARG — the public domain. `.qits-maven-settings.xml` mirrors it onto the pom's
 # `qits-maven` repository id.
 ARG QITS_DOMAIN=wohlben.eu
+ARG QITS_MAVEN_REPOSITORY_URL
+ARG QITS_MAVEN_CENTRAL_URL
 #
 # --- and where Maven Central is mirrored, when it is ----------------------------------------------
 # A MIRROR MUST NOT BUILD THROUGH ITSELF (see the header): this service IS the Central cache, so
@@ -144,7 +146,17 @@ RUN --mount=type=secret,id=qits-client-id \
     --mount=type=cache,id=qits-maven-cached,target=/root/.m2/repository/cached \
     export QITS_MAVEN_AUTH_USR="$(cat /run/secrets/qits-client-id 2>/dev/null || true)"; \
     export QITS_MAVEN_AUTH_PSW="$(cat /run/secrets/qits-client-secret 2>/dev/null || true)"; \
-    export QITS_MAVEN_REPOSITORY_URL="https://registry.qits.$QITS_DOMAIN/artifacts/maven/maven"; \
+    export QITS_MAVEN_REPOSITORY_URL="${QITS_MAVEN_REPOSITORY_URL:-https://registry.qits.$QITS_DOMAIN/artifacts/maven/maven}"; \
+    export QITS_MAVEN_CENTRAL_URL="${QITS_MAVEN_CENTRAL_URL:-https://mirror.qits.$QITS_DOMAIN/mirror/maven/central}"; \
+    for url in "$QITS_MAVEN_REPOSITORY_URL" "$QITS_MAVEN_CENTRAL_URL"; do \
+      host=; \
+      case "$url" in https://*) host=${url#https://}; host=${host%%/*}; host=${host%:[0-9]*} ;; esac; \
+      case "$host" in \
+        *[!A-Za-z0-9.-]* | "") QITS_MAVEN_AUTH_USR=; QITS_MAVEN_AUTH_PSW= ;; \
+        *.qits."$QITS_DOMAIN") ;; \
+        *) QITS_MAVEN_AUTH_USR=; QITS_MAVEN_AUTH_PSW= ;; \
+      esac; \
+    done; \
     ./mvnw -B -ntp -s .qits-maven-settings.xml \
       org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeBom \
       -DoutputFormat=json -DoutputName=sbom -DschemaVersion=1.6 \
