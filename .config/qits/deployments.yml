@@ -56,17 +56,13 @@ navigation-entries: system.Mirror:2
 # refuses an anonymous request (epic qits-428). Independent of qits.auth.machine.required.
 resources: postgresql:db, idp:client
 
-# PRIVATE (qits-2744, part of qits-2737): served by the private edges only, reached through the
-# WireGuard tunnel or the qits-private overlay, like projects and workspaces. Every client already
+# PRIVATE (qits-2744, part of qits-2737): on qits-private only, reached directly at its own address
+# through the WireGuard gateway or the qits-private overlay, like projects and workspaces. Every client already
 # resolves this host there: the CI leases, workspace leases and target builders on remote nodes
 # through the node tunnel (100.96.0.1 first), the desk and agent leases on the platform host and the
 # private peers that call it (qits-maintenance's Maven and npm reads, qits-orchestrator's
 # mirror.sweep) through the resolver edge's VIP. No service on qits-net calls it, and what it calls
-# itself (idp, observability, the upstream registries) is reachable from qits-private. The edges
-# answer docker's /token realm on every service host since qits-edge-service 2026.1128.81337, and
-# `mirror` stopped being a code label in 2026.1128.85821, so the public edge withdraws the name and
-# rewrites its public record to the tunnel address by itself. (The first label removal, before the
-# realm moved, broke every docker pull through this host: 2026.1127.222912, qits-2778.) The one
+# itself (idp, observability, the upstream registries) is reachable from qits-private. The one
 # exception is the platform host's own docker daemon and qits-buildkitd, which resolve by public DNS
 # and cannot route 100.96.0.1 (qits-2777): glances stays cached, and dockerd's registry-mirrors
 # falls back to Docker Hub. Its database moves to the private Postgres, qits-oci-postgresql-private,
@@ -78,11 +74,10 @@ exposure: private
 
 # TLS OF ITS OWN (qits-3259 pilot, qits-3260). The deployer hands the service the platform
 # certificate as two swarm secrets, /run/secrets/qits-tls.crt and /run/secrets/qits-tls.key, and
-# names them in QITS_TLS_CERT_FILE and QITS_TLS_KEY_FILE. (When qits-certificates cannot answer, it
-# falls back to the edge's certificate, mounted read-only at /run/qits/tls.) With those set, the
-# service serves TLS on 443 and checks every request itself, as the edge does: a platform
-# credential on 443 and on 8080, health excepted (README, "Direct ingress"). The edge still owns
-# the name and proxies to 8080 with a bearer, so callers see no change.
+# names them in QITS_TLS_CERT_FILE and QITS_TLS_KEY_FILE. (Without a certificate it sets neither,
+# and the service starts without TLS.) With those set, the
+# service serves TLS on 443 and checks every request itself: a platform
+# credential on 443 and on 8080, health excepted (README, "Direct ingress").
 # Revert: delete these lines, or set QITS_INGRESS_TLS_ENABLED=false to keep the certificate and turn
 # the service's own TLS and checks off.
 #
