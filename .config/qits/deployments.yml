@@ -18,8 +18,7 @@ application: qits-mirror
 # here either: they are reached on this application's host directly.
 routes: /mirror
 
-# WHERE THIS APPLICATION HANGS IN THE SIDEBAR. `system` is the global group — this service is about
-# the platform rather than about one project — and 2 is the position inside it.
+# No sidebar draws navigation entries any more: the navigation left @qits/ui-components (qits-3261).
 #
 # The host is not spelled because the derived one is already right: the application name minus its
 # `qits-` prefix is `mirror`, which is the label dockerd, npm and maven already dial. It used to be
@@ -52,8 +51,8 @@ navigation-entries: system.Mirror:2
 # stores the secret the way it stores the database password, and injects QITS_RESOURCE_IDP_URL,
 # QITS_RESOURCE_IDP_CLIENT_ID and QITS_RESOURCE_IDP_CLIENT_SECRET, which the `qits` oidc client in
 # application.properties reads. It is the bearer qits-telemetry-core attaches to every OTLP export,
-# now that this service ships its telemetry to qits-observability's edge host, where the edge
-# refuses an anonymous request (epic qits-428). Independent of qits.auth.machine.required.
+# now that this service ships its telemetry to qits-observability's own host,
+# observability.qits.<domain>, whose gate refuses an anonymous request (epic qits-428). Independent of qits.auth.machine.required.
 resources: postgresql:db, idp:client
 
 # PRIVATE (qits-2744, part of qits-2737): on qits-private only, reached directly at its own address
@@ -61,7 +60,7 @@ resources: postgresql:db, idp:client
 # resolves this host there: the CI leases, workspace leases and target builders on remote nodes
 # through the node tunnel (100.96.0.1 first), the desk and agent leases on the platform host and the
 # private peers that call it (qits-maintenance's Maven and npm reads, qits-orchestrator's
-# mirror.sweep) through the resolver edge's VIP. No service on qits-net calls it, and what it calls
+# mirror.sweep) through qits-dns (its VIP). No service on qits-net calls it, and what it calls
 # itself (idp, observability, the upstream registries) is reachable from qits-private. The one
 # exception is the platform host's own docker daemon and qits-buildkitd, which resolve by public DNS
 # and cannot route 100.96.0.1 (qits-2777): glances stays cached, and dockerd's registry-mirrors
@@ -91,7 +90,6 @@ exposure: private
 tls: wildcard
 # The pilot of qits-3259: callers reach this service directly, at its own address on the private
 # network, through the WireGuard gateway or from the overlay. The edges no longer serve the name.
-# Back to the edge: remove this line and release.
 ingress: direct
 certificate_reload: memory
 
