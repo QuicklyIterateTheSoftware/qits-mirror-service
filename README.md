@@ -24,13 +24,10 @@ Four repository types, all of them caches:
 
 **Why the npm and maven caches answer on two paths.** `/artifacts/*` is what the
 `qits-registries` jars mount, and what a CI step on `qits-net` dials directly, in-network
-(`http://dev-qits-platform-mirror:8080/artifacts/npm/npmjs/`). Through the public edge it
-is reachable too, on this service's own hostname: since qits-528 ("hostnames alone pick
-the application") the edge sends every path on `mirror.<env>.<domain>` to this
-application, so `https://mirror.qits.<domain>/artifacts/npm/npmjs/left-pad` and
-`/npm/npmjs/left-pad` both answer 200 (verified live, 2026-11-03). The older claim here —
-that the edge routed `/artifacts` to `qits-artifacts` on every vhost, so the `/artifacts`
-path 404'd through the edge — is history. The maven cache's second mount stays under
+(`http://dev-qits-platform-mirror:8080/artifacts/npm/npmjs/`). It is reachable at this
+service's own host too, since the service serves every path on it:
+`https://mirror.qits.<domain>/artifacts/npm/npmjs/left-pad` and `/npm/npmjs/left-pad` both
+answer 200. The maven cache's second mount stays under
 this application's own `/mirror` segment (`qits.registries.maven.mirror-mount`). The npm
 cache's second mount sits at the **root** of this service's own hostname instead —
 `qits.registries.npm.mirror-mount=/npm` in `application.properties` — and stays the
@@ -42,9 +39,9 @@ two `/artifacts/*` roots are not going away.
 
 npm has one wrinkle maven does not: a packument names its tarballs by **absolute** URL.
 The `qits-registries-npm` jar builds `dist.tarball` from the request, never from
-configuration — the scheme and host from `X-Forwarded-Proto` / `X-Forwarded-Host` (the
-edge sets both, keeping the authority the client dialled), or the authority this process
-was dialled on when there is no forwarding hop — plus the path the packument was asked
+configuration — the scheme and host from `X-Forwarded-Proto` / `X-Forwarded-Host` when a
+forwarding hop sets them, or else the authority this process was dialled on (no edge forwards
+any more, so a client outside the swarm gets the authority it dialled) — plus the path the packument was asked
 on. So a document fetched at `https://mirror.qits.wohlben.eu/npm/npmjs/<pkg>`
 names `https://mirror.qits.wohlben.eu/npm/npmjs/<pkg>/-/<pkg>-<v>.tgz`, and one
 fetched in-network at `/artifacts/npm/npmjs/` names exactly what it always did.
@@ -54,9 +51,9 @@ The registry a client outside the swarm sets is therefore
     https://mirror.<env>.<domain>/npm/npmjs/
 
 and the vhost is gated, so npm needs a credential for it. npm sends `_authToken` as
-`Authorization: Bearer <token>`, and the edge accepts as a bearer either a platform JWT
-(audience `qits-platform`) or an opaque `qits_tok_…` token; `_auth` (base64 of
-`<id>:<secret>`) goes as `Authorization: Basic`, which the edge validates as an idp
+`Authorization: Bearer <token>`, and the service's own ingress gate accepts as a bearer either a
+platform JWT (audience `qits-platform`) or an opaque `qits_tok_…` token; `_auth` (base64 of
+`<id>:<secret>`) goes as `Authorization: Basic`, which the gate validates as an idp
 client id and secret. A remote CI runner uses the `qits_tok_` token it was issued. A
 person has no long-lived token of their own: a platform JWT works as `_authToken` until
 it expires, and an idp client id and secret is the long-lived choice.
@@ -442,7 +439,7 @@ missing variable, rather than opening some fallback store nobody meant.
 `idp:client` is this application's own qits-idp service client, injected as
 `QITS_RESOURCE_IDP_URL` / `_CLIENT_ID` / `_CLIENT_SECRET`. The named oidc client
 `quarkus.oidc-client.qits` mints a bearer from it, which qits-telemetry-core attaches to every OTLP
-export: telemetry reaches qits-observability at its edge host, and the edge refuses an anonymous
+export: telemetry reaches qits-observability at its own host, and its gate refuses an anonymous
 POST (epic qits-428). The client is independent of `qits.auth.machine.required` — that gate is about
 the tokens others present here — and is off under `%dev` and `%test`.
 
@@ -473,19 +470,17 @@ the budget is 570s + 10s, still under the 10m grace.
 
 ## Direct ingress (qits-3259 pilot)
 
-qits-mirror is the first service that peers reach without the private edge: the WireGuard gateway
-routes `10.231.0.0/20`, and qits-dns answers `mirror.qits.<domain>` with this service's VIP. So the
-service does itself what the edge did for it, with `qits-ingress-core` (qits-3260).
-
-**Two switches, one per release.**
+qits-mirror was the first service that peers reached without the private edge, which is now
+retired. The WireGuard gateway, qits-gateway, routes `10.231.0.0/20`, and qits-dns answers
+`mirror.qits.<domain>` with this service's VIP. The service does its own TLS, credential check,
+docker realm and CORS, with `qits-ingress-core` (qits-3260). `deployments.yml` sets two keys:
 
 | `deployments.yml` | What happens |
 | --- | --- |
-| no `tls` key | As behind the edge: plain HTTP on 8080, no gate. The edge does TLS, credentials, the docker realm and CORS. |
-| `tls: wildcard` | The deployer hands over the platform certificate and sets `QITS_TLS_CERT_FILE`, `QITS_TLS_KEY_FILE` and `QITS_SERVED_HOSTS`. qits-ingress-core's `DirectIngress` then turns on, at run time: TLS on 443 (a renewal redeploys the service: `certificate_reload: restart`, since a swarm secret never changes in a running task), the gate on 443 and 8080, the docker `/token` realm, CORS for pages under the domain, 421 for a TLS request to a name not in `QITS_SERVED_HOSTS`, and a 5 s shutdown delay. The edge still owns the name and still proxies to 8080 with a bearer, which the gate accepts. |
-| `tls: wildcard` and `ingress: direct` | The cutover: qits-dns points the name at the service. Nothing changes inside the service. |
+| `tls: wildcard` | The deployer hands over the platform certificate from qits-certificates and sets `QITS_TLS_CERT_FILE`, `QITS_TLS_KEY_FILE` and `QITS_SERVED_HOSTS`. qits-ingress-core's `DirectIngress` then turns on, at run time: TLS on 443, the gate on 443 and 8080, the docker `/token` realm, CORS for pages under the domain, 421 for a TLS request to a name not in `QITS_SERVED_HOSTS`, and a 5 s shutdown delay. |
+| `ingress: direct` | qits-dns points the name at the service. This is the only mode. |
 
-**What the gate accepts** (the same as the edge): `Bearer <JWT>` with audience `qits-platform`,
+**What the gate accepts**: `Bearer <JWT>` with audience `qits-platform`,
 `Bearer qits_tok_…` or `Basic <any>:qits_tok_…` (introspected at idp with this service's own idp
 client), `Basic oauth2:<JWT>`, and `Basic <client id>:<secret>` (spent at idp as a
 `client_credentials` grant). Without a credential only `/mirror/q/health/*` answers, which is what
@@ -499,9 +494,8 @@ handed over; `QITS_INGRESS_AUTH_ENABLED=false` turns off the gate and the realm 
 `QITS_INGRESS_CORS_ENABLED=false` and `QITS_INGRESS_DOCKER_REALM=false` turn off one part each.
 
 **This service declares one part itself:** `qits.ingress.docker-realm=true` in
-`application.properties`. The realm acts only while the gate is on, so behind the edge it does
-nothing. All other switches come from the library at run time; one image, the native one included,
-serves both modes.
+`application.properties`. The realm acts only while the gate is on. All other switches come from the library at run time;
+one image, the native one included, serves with the gate on or off.
 
 **What the native image resolves.** A native image reads `application.properties` at ordinal 0
 ("Runtime Values"), the JVM build at 250. So a line here for one of the library's keys
